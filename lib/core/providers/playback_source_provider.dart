@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:retropod/core/providers/spotify_providers.dart';
 import 'package:retropod/core/services/audio_player_service.dart';
@@ -38,9 +40,9 @@ class PlaybackSourceNotifier extends Notifier<PlaybackSource> {
 
   void setSource(PlaybackSource source) {
     if (source == PlaybackSource.local) {
-      switchToLocal();
+      unawaited(switchToLocal());
     } else {
-      switchToSpotify();
+      unawaited(switchToSpotify());
     }
   }
 }

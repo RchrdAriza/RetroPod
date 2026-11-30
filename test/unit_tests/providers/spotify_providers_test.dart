@@ -30,5 +30,30 @@ void main() {
       expect(service, isNotNull);
       expect(service.isConnected, isFalse);
     });
+
+    test('connect sets status to error on unsupported platform in tests', ()
+        async {
+      final notifier = container.read(spotifyConnectionStateProvider.notifier);
+      final bool success = await notifier.connect(
+        clientId: 'test-client',
+        redirectUri: 'retropod://callback',
+      );
+      expect(success, isFalse);
+      expect(
+        container.read(spotifyConnectionStateProvider),
+        SpotifyConnectionStatus.error,
+      );
+    });
+
+    test('disconnect resets status to disconnected and source to local', ()
+        async {
+      final notifier = container.read(spotifyConnectionStateProvider.notifier);
+      await notifier.disconnect();
+      expect(
+        container.read(spotifyConnectionStateProvider),
+        SpotifyConnectionStatus.disconnected,
+      );
+      expect(container.read(playbackSourceProvider), PlaybackSource.local);
+    });
   });
 }

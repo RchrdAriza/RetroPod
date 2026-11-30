@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:retropod/core/extensions/build_context_extensions.dart';
 import 'package:retropod/core/navigation/routes.dart';
 import 'package:retropod/core/providers/playback_source_provider.dart';
 import 'package:retropod/core/providers/spotify_providers.dart';
@@ -27,7 +30,7 @@ enum _SpotifyMenuDisplayItems {
   String title(BuildContext context) {
     switch (this) {
       case nowPlaying:
-        return 'Now Playing';
+        return context.localization.nowPlayingScreenTitle;
       case connect:
         return 'Connect to Spotify';
       case disconnect:
@@ -66,19 +69,22 @@ class _SpotifyMenuScreenState extends ConsumerState<SpotifyMenuScreen>
         final SpotifyService service = ref.read(spotifyServiceProvider);
         if (!service.isSupportedPlatform) {
           if (mounted) {
-            showCupertinoDialog<void>(
-              context: context,
-              builder: (ctx) => CupertinoAlertDialog(
-                title: const Text('Platform Notice'),
-                content: const Text(
-                  'Spotify App Remote connects directly to the Spotify mobile app on Android and iOS.',
-                ),
-                actions: [
-                  CupertinoDialogAction(
-                    child: const Text('OK'),
-                    onPressed: () => Navigator.of(ctx).pop(),
+            unawaited(
+              showCupertinoDialog<void>(
+                context: context,
+                builder: (ctx) => CupertinoAlertDialog(
+                  title: const Text('Platform Notice'),
+                  content: const Text(
+                    'Spotify App Remote connects directly to the Spotify '
+                    'mobile app on Android and iOS.',
                   ),
-                ],
+                  actions: [
+                    CupertinoDialogAction(
+                      child: const Text('OK'),
+                      onPressed: () => Navigator.of(ctx).pop(),
+                    ),
+                  ],
+                ),
               ),
             );
           }

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:spotify_sdk/models/player_state.dart';
+
 import 'package:retropod/core/models/music_metadata.dart';
 import 'package:retropod/core/providers/playback_source_provider.dart';
 import 'package:retropod/core/services/spotify_service.dart';
@@ -80,8 +81,20 @@ final spotifyTrackMetadataProvider = Provider<MusicMetadata?>((ref) {
   final String artistName = track.artist.name;
   final String? albumName = track.album.name;
 
+  String? thumbnailPath;
+  final String? rawImageUri = track.imageUri.raw;
+  if (rawImageUri != null && rawImageUri.isNotEmpty) {
+    if (rawImageUri.startsWith('http://') ||
+        rawImageUri.startsWith('https://')) {
+      thumbnailPath = rawImageUri;
+    } else {
+      final String imageId = rawImageUri.split(':').last;
+      thumbnailPath = 'https://i.scdn.co/image/$imageId';
+    }
+  }
+
   return MusicMetadata(
-    trackName: track.name,
+    trackName: track.name.isNotEmpty ? track.name : 'Unknown Track',
     trackArtistNames: [artistName],
     albumName: albumName,
     albumArtistName: artistName,
@@ -90,6 +103,6 @@ final spotifyTrackMetadataProvider = Provider<MusicMetadata?>((ref) {
     originalSongIndex: 0,
     isOnDevice: false,
     filePath: track.uri,
-    thumbnailPath: track.imageUri.raw,
+    thumbnailPath: thumbnailPath,
   );
 });

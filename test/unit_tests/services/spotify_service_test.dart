@@ -1,4 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:spotify_sdk/models/image_uri.dart';
+import 'package:spotify_sdk/models/repeat_mode.dart';
 import 'package:retropod/core/services/spotify_service.dart';
 
 void main() {
@@ -29,6 +31,27 @@ void main() {
         completes,
       );
       await expectLater(spotifyService.toggleShuffle(), completes);
+      await expectLater(
+        spotifyService.setRepeatMode(RepeatMode.track),
+        completes,
+      );
+    });
+
+    test('getImage returns null when unsupported or disconnected', () async {
+      final result = await spotifyService.getImage(
+        imageUri: const ImageUri('spotify:image:sample'),
+      );
+      expect(result, isNull);
+    });
+
+    test('connect returns false on unsupported desktop test environment', ()
+        async {
+      final bool connected = await spotifyService.connect(
+        clientId: 'test-client-id',
+        redirectUri: 'retropod://callback',
+      );
+      expect(connected, isFalse);
+      expect(spotifyService.isConnected, isFalse);
     });
   });
 }

@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:retropod/core/models/music_metadata.dart';
 import 'package:retropod/core/providers/filtered_audio_files_provider.dart';
+import 'package:retropod/core/providers/playback_source_provider.dart';
 import 'package:retropod/features/music/album/models/album_model.dart';
 import 'package:retropod/features/music/playlist/models/playlist_model.dart';
 import 'package:retropod/features/now_playing/models/now_playing_model.dart';
@@ -27,6 +28,9 @@ class AudioPlayerServiceNotifier extends AsyncNotifier<void> {
   Future<void> build() async {}
 
   Future<void> play() async {
+    if (ref.read(playbackSourceProvider) == PlaybackSource.spotify) {
+      await ref.read(playbackSourceProvider.notifier).switchToLocal();
+    }
     if (ref.read(audioPlayerProvider).playing) {
       return;
     }

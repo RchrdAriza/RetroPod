@@ -17,7 +17,7 @@ class SpotifyService {
 
   bool get isSupportedPlatform {
     if (kIsWeb) {
-      return true;
+      return false;
     }
     return Platform.isAndroid || Platform.isIOS;
   }

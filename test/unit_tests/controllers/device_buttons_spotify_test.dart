@@ -27,7 +27,10 @@ void main() {
     test('setDeviceAction sets action correctly', () async {
       final notifier = container.read(deviceButtonsServiceProvider.notifier);
       await notifier.setDeviceAction(DeviceAction.seekForward);
-      expect(container.read(deviceButtonsServiceProvider), DeviceAction.seekForward);
+      expect(
+        container.read(deviceButtonsServiceProvider),
+        DeviceAction.seekForward,
+      );
     });
 
     test('resetDeviceAction clears action', () async {

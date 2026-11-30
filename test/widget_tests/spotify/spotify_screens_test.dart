@@ -1,8 +1,10 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:retropod/core/models/music_metadata.dart';
 import 'package:retropod/core/providers/spotify_providers.dart';
 import 'package:retropod/features/spotify/screens/spotify_menu_screen.dart';
+import 'package:retropod/features/spotify/screens/spotify_now_playing_screen.dart';
 import 'package:retropod/l10n/generated/app_localizations.dart';
 
 void main() {
@@ -30,6 +32,26 @@ void main() {
     );
   }
 
+  Widget buildSpotifyNowPlayingScreen({
+    MusicMetadata? metadata,
+  }) {
+    final container = ProviderContainer(
+      overrides: [
+        spotifyTrackMetadataProvider.overrideWithValue(metadata),
+      ],
+    );
+
+    return UncontrolledProviderScope(
+      container: container,
+      child: const CupertinoApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        locale: Locale('en'),
+        home: SpotifyNowPlayingScreen(),
+      ),
+    );
+  }
+
   group('SpotifyMenuScreen Widget Tests', () {
     testWidgets('renders menu title, status banner, and options', (
       tester,
@@ -53,6 +75,47 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Status: Connected'), findsOneWidget);
+    });
+  });
+
+  group('SpotifyNowPlayingScreen Widget Tests', () {
+    testWidgets('renders empty state when no track is playing', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        buildSpotifyNowPlayingScreen(metadata: null),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        find.textContaining('No active track found'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('renders track title and artist when metadata is present', (
+      tester,
+    ) async {
+      final sampleMetadata = MusicMetadata(
+        trackName: 'Starboy',
+        trackArtistNames: ['The Weeknd'],
+        albumName: 'Starboy',
+        albumArtistName: 'The Weeknd',
+        trackDuration: 230000,
+        genres: const [],
+        originalSongIndex: 0,
+        isOnDevice: false,
+        filePath: 'spotify:track:sample',
+        thumbnailPath: 'https://i.scdn.co/image/sample',
+      );
+
+      await tester.pumpWidget(
+        buildSpotifyNowPlayingScreen(metadata: sampleMetadata),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Starboy'), findsOneWidget);
+      expect(find.text('The Weeknd'), findsOneWidget);
     });
   });
 }

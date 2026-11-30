@@ -740,7 +740,7 @@ final routerProvider = Provider(
                   ),
                 ],
               ),
-              // ── Spotify ───────────────────────────────────────────────
+              // Spotify
               GoRoute(
                 path: Routes.spotifyMenu.toString(),
                 name: Routes.spotifyMenu.name,

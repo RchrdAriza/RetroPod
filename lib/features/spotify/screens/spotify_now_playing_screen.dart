@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -27,6 +29,45 @@ class SpotifyNowPlayingScreen extends ConsumerStatefulWidget {
 class _SpotifyNowPlayingScreenState
     extends ConsumerState<SpotifyNowPlayingScreen> {
   final String routeName = Routes.spotifyNowPlaying.name;
+  Timer? _positionTicker;
+  int _lastKnownPositionMs = 0;
+  DateTime? _lastPositionUpdateTime;
+
+  @override
+  void dispose() {
+    _positionTicker?.cancel();
+    super.dispose();
+  }
+
+  void _syncPosition(PlayerState? playerState) {
+    if (playerState == null) {
+      _positionTicker?.cancel();
+      _positionTicker = null;
+      return;
+    }
+
+    final int newPosition = playerState.playbackPosition;
+    final bool isPlaying = !playerState.isPaused;
+
+    if (_lastKnownPositionMs != newPosition) {
+      _lastKnownPositionMs = newPosition;
+      _lastPositionUpdateTime = DateTime.now();
+    }
+
+    if (isPlaying) {
+      _positionTicker ??= Timer.periodic(
+        const Duration(seconds: 1),
+        (_) {
+          if (mounted) {
+            setState(() {});
+          }
+        },
+      );
+    } else {
+      _positionTicker?.cancel();
+      _positionTicker = null;
+    }
+  }
 
   Future<void> _deviceControlHandler(
     DeviceAction? previous,
@@ -46,14 +87,6 @@ class _SpotifyNowPlayingScreenState
       case DeviceAction.seekBackward:
         await spotifyService.skipPrevious();
         break;
-      case DeviceAction.playPause:
-        final playerState = ref.read(spotifyPlayerStateProvider).valueOrNull;
-        if (playerState?.isPaused ?? true) {
-          await spotifyService.resume();
-        } else {
-          await spotifyService.pause();
-        }
-        break;
       default:
         break;
     }
@@ -68,6 +101,8 @@ class _SpotifyNowPlayingScreenState
     ).valueOrNull;
     final MusicMetadata? metadata = ref.watch(spotifyTrackMetadataProvider);
 
+    _syncPosition(playerState);
+
     if (metadata == null) {
       return CupertinoPageScaffold(
         child: Column(
@@ -76,7 +111,8 @@ class _SpotifyNowPlayingScreenState
             const Expanded(
               child: EmptyStateWidget(
                 emptyDescription:
-                    'No active track found. Start playing music in Spotify to take control.',
+                    'No active track found. Start playing music in '
+                    'Spotify to take control.',
               ),
             ),
           ],
@@ -85,10 +121,20 @@ class _SpotifyNowPlayingScreenState
     }
 
     final bool isPlaying = !(playerState?.isPaused ?? true);
-    final int positionMs = playerState?.playbackPosition ?? 0;
     final int durationMs = metadata.trackDuration ?? 1000;
 
-    final double currentDuration = positionMs / 1000.0;
+    int currentMs = _lastKnownPositionMs;
+    if (isPlaying && _lastPositionUpdateTime != null) {
+      final elapsed = DateTime.now()
+          .difference(_lastPositionUpdateTime!)
+          .inMilliseconds;
+      currentMs += elapsed;
+      if (currentMs > durationMs) {
+        currentMs = durationMs;
+      }
+    }
+
+    final double currentDuration = currentMs / 1000.0;
     final double totalDuration = durationMs / 1000.0;
 
     final int elapsedMinutes = currentDuration ~/ 60;
@@ -109,6 +155,11 @@ class _SpotifyNowPlayingScreenState
       isShuffleEnabled: playerState?.playbackOptions.isShuffling ?? false,
       loopMode: LoopMode.off,
     );
+
+    final String elapsedText =
+        '$elapsedMinutes:${elapsedSeconds.toString().padLeft(2, '0')}';
+    final String remainingText =
+        '-$remainingMinutes:${remainingSeconds.toString().padLeft(2, '0')}';
 
     return CupertinoPageScaffold(
       child: Column(
@@ -134,7 +185,7 @@ class _SpotifyNowPlayingScreenState
                     child: FittedBox(
                       fit: BoxFit.scaleDown,
                       child: Text(
-                        '$elapsedMinutes:${elapsedSeconds.toString().padLeft(2, '0')}',
+                        elapsedText,
                         style: context.appTextStyle.copyWith(
                           color: context.appSecondaryTextColor,
                           fontSize: 12,
@@ -153,7 +204,7 @@ class _SpotifyNowPlayingScreenState
                     child: FittedBox(
                       fit: BoxFit.scaleDown,
                       child: Text(
-                        '-$remainingMinutes:${remainingSeconds.toString().padLeft(2, '0')}',
+                        remainingText,
                         style: context.appTextStyle.copyWith(
                           color: context.appSecondaryTextColor,
                           fontSize: 12,
