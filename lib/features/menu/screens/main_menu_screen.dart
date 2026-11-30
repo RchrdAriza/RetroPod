@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:retropod/core/extensions/build_context_extensions.dart';
 import 'package:retropod/core/navigation/routes.dart';
+import 'package:retropod/core/providers/playback_source_provider.dart';
 import 'package:retropod/core/services/audio_player_service.dart';
 import 'package:retropod/core/widgets/display_list_tile.dart';
 import 'package:retropod/features/custom_screen_elements/custom_screen.dart';
@@ -18,6 +19,7 @@ import 'package:retropod/features/tutorial/controller/tutorial_controller.dart';
 
 enum _MainMenuDisplayItems {
   music,
+  spotify,
   extras,
   media,
   settings,
@@ -29,6 +31,8 @@ enum _MainMenuDisplayItems {
     switch (this) {
       case music:
         return context.localization.musicMenuScreenTitle;
+      case spotify:
+        return 'Spotify';
       case extras:
         return context.localization.extrasMenuTitle;
       case media:
@@ -77,6 +81,9 @@ class _MainMenuScreenState extends ConsumerState<MainMenuScreen>
       case _MainMenuDisplayItems.music:
         context.goNamed(Routes.musicMenu.name);
         break;
+      case _MainMenuDisplayItems.spotify:
+        await context.pushNamed(Routes.spotifyMenu.name);
+        break;
       case _MainMenuDisplayItems.extras:
         await context.pushNamed(Routes.extras.name);
         break;
@@ -113,7 +120,14 @@ class _MainMenuScreenState extends ConsumerState<MainMenuScreen>
 
   Future<void> _navigateToNowPlayingScreen() async {
     unawaited(ref.read(splitScreenViewControllerProvider).closeSplitView());
-    await context.pushNamed(Routes.nowPlaying.name, extra: Routes.menu.name);
+    if (ref.read(playbackSourceProvider) == PlaybackSource.spotify) {
+      await context.pushNamed(
+        Routes.spotifyNowPlaying.name,
+        extra: Routes.menu.name,
+      );
+    } else {
+      await context.pushNamed(Routes.nowPlaying.name, extra: Routes.menu.name);
+    }
     unawaited(ref.read(splitScreenViewControllerProvider).openSplitView());
   }
 

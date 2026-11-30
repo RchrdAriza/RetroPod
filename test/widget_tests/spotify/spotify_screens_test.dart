@@ -1,0 +1,69 @@
+import 'package:flutter/cupertino.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:retropod/core/providers/spotify_providers.dart';
+import 'package:retropod/features/spotify/screens/spotify_menu_screen.dart';
+import 'package:retropod/l10n/generated/app_localizations.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  Widget buildSpotifyMenuScreen({
+    SpotifyConnectionStatus status = SpotifyConnectionStatus.disconnected,
+  }) {
+    final container = ProviderContainer(
+      overrides: [
+        spotifyConnectionStateProvider.overrideWith(
+          () => _FakeSpotifyConnectionNotifier(status),
+        ),
+      ],
+    );
+
+    return UncontrolledProviderScope(
+      container: container,
+      child: const CupertinoApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        locale: Locale('en'),
+        home: SpotifyMenuScreen(),
+      ),
+    );
+  }
+
+  group('SpotifyMenuScreen Widget Tests', () {
+    testWidgets('renders menu title, status banner, and options', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        buildSpotifyMenuScreen(status: SpotifyConnectionStatus.disconnected),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Spotify'), findsOneWidget);
+      expect(find.text('Status: Disconnected'), findsOneWidget);
+      expect(find.text('Now Playing'), findsOneWidget);
+      expect(find.text('Connect to Spotify'), findsOneWidget);
+      expect(find.text('Disconnect'), findsOneWidget);
+    });
+
+    testWidgets('renders connected status correctly', (tester) async {
+      await tester.pumpWidget(
+        buildSpotifyMenuScreen(status: SpotifyConnectionStatus.connected),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Status: Connected'), findsOneWidget);
+    });
+  });
+}
+
+class _FakeSpotifyConnectionNotifier extends SpotifyConnectionNotifier {
+  final SpotifyConnectionStatus initialStatus;
+
+  _FakeSpotifyConnectionNotifier(this.initialStatus);
+
+  @override
+  SpotifyConnectionStatus build() {
+    return initialStatus;
+  }
+}
