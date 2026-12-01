@@ -41,15 +41,40 @@ class SpotifyService {
     }
 
     try {
-      final bool connected = await SpotifySdk.connectToSpotifyRemote(
-        clientId: clientId,
-        redirectUrl: redirectUri,
-      );
+      bool connected;
+      try {
+        connected = await SpotifySdk.connectToSpotifyRemote(
+          clientId: clientId,
+          redirectUrl: redirectUri,
+        ).timeout(const Duration(seconds: 6));
+      } on TimeoutException {
+        // Android 14+ / HyperOS may block Spotify background consent popups.
+        // Launch foreground authorization via Activity, then reconnect.
+        final String token = await SpotifySdk.getAccessToken(
+          clientId: clientId,
+          redirectUrl: redirectUri,
+          scope:
+              'app-remote-control,'
+              'user-read-playback-state,'
+              'user-modify-playback-state',
+        ).timeout(const Duration(seconds: 45));
+        connected = await SpotifySdk.connectToSpotifyRemote(
+          clientId: clientId,
+          redirectUrl: redirectUri,
+          accessToken: token,
+        ).timeout(const Duration(seconds: 15));
+      }
       _isConnected = connected;
       if (!connected) {
         _lastErrorMessage = 'Spotify connection was not established.';
       }
       return connected;
+    } on TimeoutException {
+      _lastErrorMessage =
+          'Connection timed out. Allow background popups for Spotify.';
+      debugPrint(_lastErrorMessage);
+      _isConnected = false;
+      return false;
     } on PlatformException catch (e) {
       _lastErrorMessage = e.message ?? e.code;
       debugPrint(
