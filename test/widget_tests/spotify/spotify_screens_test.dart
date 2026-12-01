@@ -99,7 +99,7 @@ void main() {
       final sampleMetadata = MusicMetadata(
         trackName: 'Starboy',
         trackArtistNames: ['The Weeknd'],
-        albumName: 'Starboy',
+        albumName: 'Starboy (Deluxe)',
         albumArtistName: 'The Weeknd',
         trackDuration: 230000,
         isOnDevice: false,

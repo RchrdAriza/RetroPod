@@ -744,7 +744,7 @@ final routerProvider = Provider(
               GoRoute(
                 path: Routes.spotifyMenu.toString(),
                 name: Routes.spotifyMenu.name,
-                parentNavigatorKey: rootNavigatorKey,
+                parentNavigatorKey: menuNavigatorKey,
                 pageBuilder: (context, state) =>
                     const CupertinoPage(child: SpotifyMenuScreen()),
                 routes: [
