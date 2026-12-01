@@ -77,12 +77,12 @@ final spotifyTrackMetadataProvider = Provider<MusicMetadata?>((ref) {
     return null;
   }
 
-  final String artistName = track.artist.name;
+  final String artistName = track.artist.name ?? 'Unknown Artist';
   final String? albumName = track.album.name;
 
   String? thumbnailPath;
-  final String? rawImageUri = track.imageUri.raw;
-  if (rawImageUri != null && rawImageUri.isNotEmpty) {
+  final String rawImageUri = track.imageUri.raw;
+  if (rawImageUri.isNotEmpty) {
     if (rawImageUri.startsWith('http://') ||
         rawImageUri.startsWith('https://')) {
       thumbnailPath = rawImageUri;
