@@ -110,10 +110,13 @@ void main() {
       await tester.pumpWidget(
         buildSpotifyNowPlayingScreen(metadata: sampleMetadata),
       );
-      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 400));
 
       expect(find.text('Starboy'), findsOneWidget);
       expect(find.text('The Weeknd'), findsOneWidget);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(seconds: 3));
     });
   });
 }
