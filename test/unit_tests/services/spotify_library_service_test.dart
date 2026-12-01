@@ -50,58 +50,142 @@ void main() {
       expect(playlists[2].trackCount, 10);
     });
 
-    test('fetchPlaylistTracks parses Feb 2026 item wrapper and skips local',
-        () async {
-      final service = SpotifyLibraryService(
-        httpGet: (url, headers) async {
-          expect(url.path, '/v1/playlists/pl1/items');
-          return SpotifyHttpResponse(
-            statusCode: 200,
-            body: jsonEncode({
-              'items': [
-                {
-                  'is_local': false,
-                  'item': {
-                    'id': 'tr1',
-                    'name': 'Midnight City',
-                    'type': 'track',
-                    'uri': 'spotify:track:tr1',
-                    'duration_ms': 243000,
-                    'artists': [
-                      {'name': 'M83'},
-                    ],
-                    'album': {
-                      'name': 'Hurry Up',
-                      'images': [
-                        {'url': 'https://i.scdn.co/image/tr1'},
+    test(
+      'fetchPlaylistTracks parses Feb 2026 item wrapper and preserves index',
+      () async {
+        final service = SpotifyLibraryService(
+          httpGet: (url, headers) async {
+            expect(url.path, '/v1/playlists/pl1/items');
+            return SpotifyHttpResponse(
+              statusCode: 200,
+              body: jsonEncode({
+                'items': [
+                  {
+                    'is_local': true,
+                    'item': {
+                      'id': 'local1',
+                      'name': 'Local File',
+                      'uri': 'spotify:local:file',
+                    },
+                  },
+                  {
+                    'is_local': false,
+                    'item': {
+                      'id': 'ep1',
+                      'name': 'Podcast Episode',
+                      'type': 'episode',
+                      'uri': 'spotify:episode:ep1',
+                    },
+                  },
+                  {
+                    'is_local': false,
+                    'item': {
+                      'id': 'tr1',
+                      'name': 'Midnight City',
+                      'type': 'track',
+                      'uri': 'spotify:track:tr1',
+                      'duration_ms': 243000,
+                      'artists': [
+                        {'name': 'M83'},
+                      ],
+                      'album': {
+                        'name': 'Hurry Up',
+                        'images': [
+                          {'url': 'https://i.scdn.co/image/tr1'},
+                        ],
+                      },
+                    },
+                  },
+                ],
+              }),
+            );
+          },
+        );
+
+        final tracks = await service.fetchPlaylistTracks(
+          accessToken: 'test-token',
+          playlistId: 'pl1',
+        );
+
+        expect(tracks.length, 1);
+        expect(tracks.first.name, 'Midnight City');
+        expect(tracks.first.artistName, 'M83');
+        expect(tracks.first.uri, 'spotify:track:tr1');
+        expect(tracks.first.playlistIndex, 2);
+      },
+    );
+
+    test(
+      'fetchPlaylistTracks falls back to tracks endpoint on 404 and paginates',
+      () async {
+        final List<String> requestedPaths = [];
+        final service = SpotifyLibraryService(
+          httpGet: (url, headers) async {
+            requestedPaths.add(url.toString());
+            if (url.path == '/v1/playlists/pl1/items') {
+              return const SpotifyHttpResponse(
+                statusCode: 404,
+                body: 'Not Found',
+              );
+            }
+            if (url.path == '/v1/playlists/pl1/tracks' &&
+                !url.query.contains('offset=1')) {
+              return SpotifyHttpResponse(
+                statusCode: 200,
+                body: jsonEncode({
+                  'items': [
+                    {
+                      'track': {
+                        'id': 't1',
+                        'name': 'First',
+                        'type': 'track',
+                        'uri': 'spotify:track:t1',
+                        'duration_ms': 1000,
+                        'artists': [
+                          {'name': 'Artist 1'},
+                        ],
+                      },
+                    },
+                  ],
+                  'next':
+                      'https://api.spotify.com/v1/playlists/pl1/tracks?offset=1',
+                }),
+              );
+            }
+            return SpotifyHttpResponse(
+              statusCode: 200,
+              body: jsonEncode({
+                'items': [
+                  {
+                    'track': {
+                      'id': 't2',
+                      'name': 'Second',
+                      'type': 'track',
+                      'uri': 'spotify:track:t2',
+                      'duration_ms': 2000,
+                      'artists': [
+                        {'name': 'Artist 2'},
                       ],
                     },
                   },
-                },
-                {
-                  'is_local': true,
-                  'item': {
-                    'id': 'local1',
-                    'name': 'Local File',
-                    'uri': 'spotify:local:file',
-                  },
-                },
-              ],
-            }),
-          );
-        },
-      );
+                ],
+                'next': 'https://evil.example.com/should-be-ignored',
+              }),
+            );
+          },
+        );
 
-      final tracks = await service.fetchPlaylistTracks(
-        accessToken: 'test-token',
-        playlistId: 'pl1',
-      );
+        final tracks = await service.fetchPlaylistTracks(
+          accessToken: 'test-token',
+          playlistId: 'pl1',
+        );
 
-      expect(tracks.length, 1);
-      expect(tracks.first.name, 'Midnight City');
-      expect(tracks.first.artistName, 'M83');
-      expect(tracks.first.uri, 'spotify:track:tr1');
-    });
+        expect(requestedPaths.length, 3);
+        expect(tracks.length, 2);
+        expect(tracks[0].playlistIndex, 0);
+        expect(tracks[1].playlistIndex, 1);
+      },
+    );
 
     test('fetchPlaylistTracks queries me/tracks for liked songs', () async {
       final service = SpotifyLibraryService(
@@ -149,6 +233,18 @@ void main() {
       await expectLater(
         service.fetchUserPlaylists(accessToken: 'expired'),
         throwsA(isA<SpotifyAuthExpiredException>()),
+      );
+    });
+
+    test('throws SpotifyApiException on non-401 HTTP errors', () async {
+      final service = SpotifyLibraryService(
+        httpGet: (url, headers) async =>
+            const SpotifyHttpResponse(statusCode: 403, body: 'Forbidden'),
+      );
+
+      await expectLater(
+        service.fetchUserPlaylists(accessToken: 'token'),
+        throwsA(isA<SpotifyApiException>()),
       );
     });
   });

@@ -82,6 +82,7 @@ class SpotifyTrackItem {
   final String albumName;
   final String uri;
   final int durationMs;
+  final int playlistIndex;
   final String? imageUrl;
 
   const SpotifyTrackItem({
@@ -91,10 +92,14 @@ class SpotifyTrackItem {
     required this.albumName,
     required this.uri,
     required this.durationMs,
+    this.playlistIndex = 0,
     this.imageUrl,
   });
 
-  static SpotifyTrackItem? fromPlaylistEntryJson(Map<String, dynamic> entry) {
+  static SpotifyTrackItem? fromPlaylistEntryJson(
+    Map<String, dynamic> entry, {
+    int playlistIndex = 0,
+  }) {
     if (entry['is_local'] == true) {
       return null;
     }
@@ -146,6 +151,7 @@ class SpotifyTrackItem {
       albumName: albumName,
       uri: uri,
       durationMs: (payload['duration_ms'] as int?) ?? 0,
+      playlistIndex: playlistIndex,
       imageUrl: imageUrl,
     );
   }
@@ -158,6 +164,7 @@ class SpotifyTrackItem {
       albumName: (json['albumName'] as String?) ?? '',
       uri: (json['uri'] as String?) ?? '',
       durationMs: (json['durationMs'] as int?) ?? 0,
+      playlistIndex: (json['playlistIndex'] as int?) ?? 0,
       imageUrl: json['imageUrl'] as String?,
     );
   }
@@ -170,6 +177,7 @@ class SpotifyTrackItem {
       'albumName': albumName,
       'uri': uri,
       'durationMs': durationMs,
+      'playlistIndex': playlistIndex,
       'imageUrl': imageUrl,
     };
   }

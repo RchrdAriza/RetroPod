@@ -181,7 +181,10 @@ class _SpotifyPlaylistsScreenState extends ConsumerState<SpotifyPlaylistsScreen>
                       final String label = isMarked
                           ? '[Offline] ${playlist.name}'
                           : playlist.name;
-                      return GestureDetector(
+                      return DisplayListTile(
+                        text: label,
+                        isSelected: selectedDisplayItem == index,
+                        onTap: () async => _openPlaylist(playlist, index),
                         onLongPress: () {
                           unawaited(
                             ref
@@ -189,11 +192,6 @@ class _SpotifyPlaylistsScreenState extends ConsumerState<SpotifyPlaylistsScreen>
                                 .toggleMarked(playlist.id),
                           );
                         },
-                        child: DisplayListTile(
-                          text: label,
-                          isSelected: selectedDisplayItem == index,
-                          onTap: () async => _openPlaylist(playlist, index),
-                        ),
                       );
                     },
                   ),

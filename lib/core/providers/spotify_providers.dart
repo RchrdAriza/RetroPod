@@ -3,7 +3,9 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:retropod/core/models/music_metadata.dart';
 import 'package:retropod/core/providers/playback_source_provider.dart';
+import 'package:retropod/core/providers/shared_preferences_with_cache_provider.dart';
 import 'package:retropod/core/services/spotify_service.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:spotify_sdk/spotify_sdk.dart';
 
 const String defaultSpotifyClientId = String.fromEnvironment(
@@ -16,6 +18,10 @@ const String defaultSpotifyRedirectUri = String.fromEnvironment(
   defaultValue: 'retropod://spotify-callback',
 );
 
+const String spotifyCachedPlaylistsKey = 'spotify_cached_playlists_v1';
+const String spotifyCachedTracksPrefix = 'spotify_cached_tracks_v1_';
+const String spotifyOfflineMarkedIdsKey = 'spotify_offline_marked_ids_v1';
+
 enum SpotifyConnectionStatus {
   disconnected,
   connecting,
@@ -23,9 +29,25 @@ enum SpotifyConnectionStatus {
   error,
 }
 
-final spotifyServiceProvider = Provider<SpotifyService>((_) {
-  return SpotifyService();
+final spotifyServiceProvider = Provider<SpotifyService>((ref) {
+  final SpotifyService service = SpotifyService();
+  ref.onDispose(() => unawaited(service.dispose()));
+  return service;
 });
+
+final spotifySessionRevisionProvider =
+    NotifierProvider<SpotifySessionRevisionNotifier, int>(
+      SpotifySessionRevisionNotifier.new,
+    );
+
+class SpotifySessionRevisionNotifier extends Notifier<int> {
+  @override
+  int build() => 0;
+
+  void bump() {
+    state++;
+  }
+}
 
 final spotifyConnectionStateProvider =
     NotifierProvider<SpotifyConnectionNotifier, SpotifyConnectionStatus>(
@@ -35,6 +57,22 @@ final spotifyConnectionStateProvider =
 class SpotifyConnectionNotifier extends Notifier<SpotifyConnectionStatus> {
   @override
   SpotifyConnectionStatus build() {
+    final SpotifyService spotifyService = ref.watch(spotifyServiceProvider);
+    final StreamSubscription<bool> subscription = spotifyService
+        .onConnectionChanged
+        .listen((bool isConnected) {
+          final SpotifyConnectionStatus nextStatus = isConnected
+              ? SpotifyConnectionStatus.connected
+              : SpotifyConnectionStatus.disconnected;
+          if (state != nextStatus) {
+            state = nextStatus;
+          }
+          if (!isConnected &&
+              ref.read(playbackSourceProvider) == PlaybackSource.spotify) {
+            unawaited(ref.read(playbackSourceProvider.notifier).switchToLocal());
+          }
+        });
+    ref.onDispose(() => unawaited(subscription.cancel()));
     return SpotifyConnectionStatus.disconnected;
   }
 
@@ -51,6 +89,7 @@ class SpotifyConnectionNotifier extends Notifier<SpotifyConnectionStatus> {
 
     if (success) {
       state = SpotifyConnectionStatus.connected;
+      ref.read(spotifyPlayerStateProvider);
       await ref.read(playbackSourceProvider.notifier).switchToSpotify();
     } else {
       state = SpotifyConnectionStatus.error;
@@ -62,9 +101,26 @@ class SpotifyConnectionNotifier extends Notifier<SpotifyConnectionStatus> {
     final spotifyService = ref.read(spotifyServiceProvider);
     await spotifyService.disconnect();
     state = SpotifyConnectionStatus.disconnected;
+    await _clearSpotifyLibraryCache();
+    ref.read(spotifySessionRevisionProvider.notifier).bump();
     if (ref.read(playbackSourceProvider) == PlaybackSource.spotify) {
       await ref.read(playbackSourceProvider.notifier).switchToLocal();
     }
+  }
+
+  Future<void> _clearSpotifyLibraryCache() async {
+    try {
+      final SharedPreferencesWithCache prefs = await ref.read(
+        sharedPreferencesWithCacheProvider.future,
+      );
+      await prefs.remove(spotifyCachedPlaylistsKey);
+      await prefs.remove(spotifyOfflineMarkedIdsKey);
+      for (final String key in prefs.keys.toList(growable: false)) {
+        if (key.startsWith(spotifyCachedTracksPrefix)) {
+          await prefs.remove(key);
+        }
+      }
+    } catch (_) {}
   }
 }
 
@@ -87,7 +143,10 @@ final spotifyTrackMetadataProvider = Provider<MusicMetadata?>((ref) {
     return null;
   }
 
-  final String artistName = track.artist.name ?? 'Unknown Artist';
+  final String? rawArtistName = track.artist.name;
+  final String artistName = (rawArtistName != null && rawArtistName.isNotEmpty)
+      ? rawArtistName
+      : 'Unknown Artist';
   final String? albumName = track.album.name;
 
   String? thumbnailPath;
@@ -98,7 +157,9 @@ final spotifyTrackMetadataProvider = Provider<MusicMetadata?>((ref) {
       thumbnailPath = rawImageUri;
     } else {
       final String imageId = rawImageUri.split(':').last;
-      thumbnailPath = 'https://i.scdn.co/image/$imageId';
+      if (imageId.isNotEmpty) {
+        thumbnailPath = 'https://i.scdn.co/image/$imageId';
+      }
     }
   }
 

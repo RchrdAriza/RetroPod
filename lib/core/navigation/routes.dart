@@ -775,11 +775,19 @@ final routerProvider = Provider(
                         path: Routes.spotifyPlaylistTracks.name,
                         name: Routes.spotifyPlaylistTracks.name,
                         parentNavigatorKey: menuNavigatorKey,
-                        pageBuilder: (context, state) => CupertinoPage(
-                          child: SpotifyPlaylistTracksScreen(
-                            playlist: state.extra as SpotifyPlaylist,
-                          ),
-                        ),
+                        pageBuilder: (context, state) {
+                          final Object? extra = state.extra;
+                          if (extra is! SpotifyPlaylist) {
+                            return const CupertinoPage(
+                              child: SpotifyPlaylistsScreen(),
+                            );
+                          }
+                          return CupertinoPage(
+                            child: SpotifyPlaylistTracksScreen(
+                              playlist: extra,
+                            ),
+                          );
+                        },
                       ),
                     ],
                   ),

@@ -27,10 +27,14 @@ class AudioPlayerServiceNotifier extends AsyncNotifier<void> {
   @override
   Future<void> build() async {}
 
-  Future<void> play() async {
+  Future<void> _switchPlaybackSourceToLocal() async {
     if (ref.read(playbackSourceProvider) == PlaybackSource.spotify) {
       await ref.read(playbackSourceProvider.notifier).switchToLocal();
     }
+  }
+
+  Future<void> play() async {
+    await _switchPlaybackSourceToLocal();
     if (ref.read(audioPlayerProvider).playing) {
       return;
     }
@@ -70,6 +74,7 @@ class AudioPlayerServiceNotifier extends AsyncNotifier<void> {
   Future<void> shuffleAllSongs() async {
     state = const AsyncLoading();
     state = await AsyncValue.guard(() async {
+      await _switchPlaybackSourceToLocal();
       //If Album or Playlist is being played then Switch to original List of Songs
       if (ref.read(nowPlayingDetailsProvider).nowPlayingType !=
           NowPlayingType.songs) {
@@ -150,6 +155,7 @@ class AudioPlayerServiceNotifier extends AsyncNotifier<void> {
   }) async {
     state = const AsyncLoading();
     state = await AsyncValue.guard(() async {
+      await _switchPlaybackSourceToLocal();
       // If Album has no songs or the songIndex is out of bounds
       if (albumDetail.albumSongs.isEmpty ||
           songIndex >= albumDetail.albumSongs.length) {
@@ -180,6 +186,7 @@ class AudioPlayerServiceNotifier extends AsyncNotifier<void> {
   }) async {
     state = const AsyncLoading();
     state = await AsyncValue.guard(() async {
+      await _switchPlaybackSourceToLocal();
       // If Playlist has no songs or the songIndex is out of bounds
       if (playlistDetail.songs.isEmpty ||
           songIndex >= playlistDetail.songs.length) {
@@ -207,6 +214,7 @@ class AudioPlayerServiceNotifier extends AsyncNotifier<void> {
   Future<void> playSongAtIndex(int index) async {
     state = const AsyncLoading();
     state = await AsyncValue.guard(() async {
+      await _switchPlaybackSourceToLocal();
       //In case the same song is already playing
       if (ref.read(nowPlayingDetailsProvider).currentIndex == index) {
         return;
@@ -220,6 +228,7 @@ class AudioPlayerServiceNotifier extends AsyncNotifier<void> {
   Future<void> playSongFromOriginalList(int originalIndex) async {
     state = const AsyncLoading();
     state = await AsyncValue.guard(() async {
+      await _switchPlaybackSourceToLocal();
       //If Album or Playlist is being played then Switch to original List of Songs
       if (ref.read(nowPlayingDetailsProvider).nowPlayingType !=
           NowPlayingType.songs) {
@@ -317,6 +326,7 @@ class AudioPlayerServiceNotifier extends AsyncNotifier<void> {
     Duration startAt = Duration.zero,
   }) async {
     try {
+      await _switchPlaybackSourceToLocal();
       final player = ref.read(audioPlayerProvider);
       await player.setAudioSource(metadata.toAudioSource());
       await player.seek(startAt);

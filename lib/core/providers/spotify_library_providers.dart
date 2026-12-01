@@ -6,10 +6,7 @@ import 'package:retropod/core/providers/shared_preferences_with_cache_provider.d
 import 'package:retropod/core/providers/spotify_providers.dart';
 import 'package:retropod/core/services/spotify_library_service.dart';
 import 'package:retropod/core/services/spotify_service.dart';
-
-const String _cachedPlaylistsKey = 'spotify_cached_playlists_v1';
-const String _cachedTracksPrefix = 'spotify_cached_tracks_v1_';
-const String _offlineMarkedIdsKey = 'spotify_offline_marked_ids_v1';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class SpotifyPlaylistListState {
   final List<SpotifyPlaylist> playlists;
@@ -39,6 +36,14 @@ final spotifyLibraryServiceProvider = Provider<SpotifyLibraryService>((_) {
   return SpotifyLibraryService();
 });
 
+Future<SharedPreferencesWithCache?> _getPrefs(Ref ref) async {
+  try {
+    return await ref.read(sharedPreferencesWithCacheProvider.future);
+  } catch (_) {
+    return null;
+  }
+}
+
 final spotifyOfflineMarkedIdsProvider =
     NotifierProvider<SpotifyOfflineMarkedIdsNotifier, Set<String>>(
       SpotifyOfflineMarkedIdsNotifier.new,
@@ -47,8 +52,11 @@ final spotifyOfflineMarkedIdsProvider =
 class SpotifyOfflineMarkedIdsNotifier extends Notifier<Set<String>> {
   @override
   Set<String> build() {
+    ref.watch(spotifySessionRevisionProvider);
     final prefs = ref.watch(sharedPreferencesWithCacheProvider).asData?.value;
-    final List<String>? saved = prefs?.getStringList(_offlineMarkedIdsKey);
+    final List<String>? saved = prefs?.getStringList(
+      spotifyOfflineMarkedIdsKey,
+    );
     return saved?.toSet() ?? <String>{};
   }
 
@@ -60,8 +68,8 @@ class SpotifyOfflineMarkedIdsNotifier extends Notifier<Set<String>> {
       updated.add(playlistId);
     }
     state = updated;
-    final prefs = ref.read(sharedPreferencesWithCacheProvider).asData?.value;
-    await prefs?.setStringList(_offlineMarkedIdsKey, updated.toList());
+    final SharedPreferencesWithCache? prefs = await _getPrefs(ref);
+    await prefs?.setStringList(spotifyOfflineMarkedIdsKey, updated.toList());
   }
 }
 
@@ -74,6 +82,7 @@ class SpotifyPlaylistsNotifier
     extends AsyncNotifier<SpotifyPlaylistListState> {
   @override
   Future<SpotifyPlaylistListState> build() async {
+    ref.watch(spotifySessionRevisionProvider);
     return _loadPlaylists();
   }
 
@@ -115,7 +124,7 @@ class SpotifyPlaylistsNotifier
         }
       }
     } catch (e) {
-      final List<SpotifyPlaylist> cached = _readCachedPlaylists();
+      final List<SpotifyPlaylist> cached = await _readCachedPlaylists();
       if (cached.isNotEmpty) {
         return SpotifyPlaylistListState(
           playlists: cached,
@@ -130,7 +139,7 @@ class SpotifyPlaylistsNotifier
       );
     }
 
-    final List<SpotifyPlaylist> cached = _readCachedPlaylists();
+    final List<SpotifyPlaylist> cached = await _readCachedPlaylists();
     return SpotifyPlaylistListState(
       playlists: cached,
       isFromCache: cached.isNotEmpty,
@@ -141,19 +150,19 @@ class SpotifyPlaylistsNotifier
   }
 
   Future<void> _saveCachedPlaylists(List<SpotifyPlaylist> playlists) async {
-    final prefs = ref.read(sharedPreferencesWithCacheProvider).asData?.value;
+    final SharedPreferencesWithCache? prefs = await _getPrefs(ref);
     if (prefs == null) {
       return;
     }
     final String encoded = jsonEncode(
       playlists.map((SpotifyPlaylist p) => p.toJson()).toList(),
     );
-    await prefs.setString(_cachedPlaylistsKey, encoded);
+    await prefs.setString(spotifyCachedPlaylistsKey, encoded);
   }
 
-  List<SpotifyPlaylist> _readCachedPlaylists() {
-    final prefs = ref.read(sharedPreferencesWithCacheProvider).asData?.value;
-    final String? raw = prefs?.getString(_cachedPlaylistsKey);
+  Future<List<SpotifyPlaylist>> _readCachedPlaylists() async {
+    final SharedPreferencesWithCache? prefs = await _getPrefs(ref);
+    final String? raw = prefs?.getString(spotifyCachedPlaylistsKey);
     if (raw == null || raw.isEmpty) {
       return const [];
     }
@@ -173,12 +182,13 @@ final spotifyPlaylistTracksProvider = FutureProvider.family<
   SpotifyTrackListState,
   String
 >((ref, playlistId) async {
+  ref.watch(spotifySessionRevisionProvider);
   final SpotifyService spotifyService = ref.read(spotifyServiceProvider);
   final SpotifyLibraryService libraryService = ref.read(
     spotifyLibraryServiceProvider,
   );
-  final prefs = ref.read(sharedPreferencesWithCacheProvider).asData?.value;
-  final String cacheKey = '$_cachedTracksPrefix$playlistId';
+  final SharedPreferencesWithCache? prefs = await _getPrefs(ref);
+  final String cacheKey = '$spotifyCachedTracksPrefix$playlistId';
 
   List<SpotifyTrackItem> readCache() {
     final String? raw = prefs?.getString(cacheKey);

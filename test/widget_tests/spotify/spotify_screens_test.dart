@@ -5,6 +5,8 @@ import 'package:retropod/core/models/music_metadata.dart';
 import 'package:retropod/core/models/spotify_models.dart';
 import 'package:retropod/core/providers/spotify_library_providers.dart';
 import 'package:retropod/core/providers/spotify_providers.dart';
+import 'package:retropod/core/services/spotify_service.dart';
+import 'package:retropod/features/now_playing/widgets/seek_bar.dart';
 import 'package:retropod/features/spotify/screens/spotify_menu_screen.dart';
 import 'package:retropod/features/spotify/screens/spotify_now_playing_screen.dart';
 import 'package:retropod/features/spotify/screens/spotify_playlist_tracks_screen.dart';
@@ -16,17 +18,16 @@ void main() {
 
   Widget buildSpotifyMenuScreen({
     SpotifyConnectionStatus status = SpotifyConnectionStatus.disconnected,
+    SpotifyService? spotifyService,
   }) {
-    final container = ProviderContainer(
+    return ProviderScope(
       overrides: [
+        if (spotifyService != null)
+          spotifyServiceProvider.overrideWithValue(spotifyService),
         spotifyConnectionStateProvider.overrideWith(
           () => _FakeSpotifyConnectionNotifier(status),
         ),
       ],
-    );
-
-    return UncontrolledProviderScope(
-      container: container,
       child: const CupertinoApp(
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
@@ -38,15 +39,14 @@ void main() {
 
   Widget buildSpotifyNowPlayingScreen({
     MusicMetadata? metadata,
+    SpotifyService? spotifyService,
   }) {
-    final container = ProviderContainer(
+    return ProviderScope(
       overrides: [
+        if (spotifyService != null)
+          spotifyServiceProvider.overrideWithValue(spotifyService),
         spotifyTrackMetadataProvider.overrideWithValue(metadata),
       ],
-    );
-
-    return UncontrolledProviderScope(
-      container: container,
       child: const CupertinoApp(
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
@@ -60,7 +60,7 @@ void main() {
     required SpotifyPlaylistListState state,
     Set<String> initialMarkedIds = const {},
   }) {
-    final container = ProviderContainer(
+    return ProviderScope(
       overrides: [
         spotifyPlaylistsProvider.overrideWith(
           () => _FakeSpotifyPlaylistsNotifier(state),
@@ -69,10 +69,6 @@ void main() {
           () => _FakeSpotifyOfflineMarkedIdsNotifier(initialMarkedIds),
         ),
       ],
-    );
-
-    return UncontrolledProviderScope(
-      container: container,
       child: const CupertinoApp(
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
@@ -86,16 +82,12 @@ void main() {
     required SpotifyPlaylist playlist,
     required SpotifyTrackListState state,
   }) {
-    final container = ProviderContainer(
+    return ProviderScope(
       overrides: [
         spotifyPlaylistTracksProvider(playlist.id).overrideWith(
           (ref) async => state,
         ),
       ],
-    );
-
-    return UncontrolledProviderScope(
-      container: container,
       child: CupertinoApp(
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
@@ -130,6 +122,22 @@ void main() {
 
       expect(find.text('Status: Connected'), findsOneWidget);
     });
+
+    testWidgets('renders error status and details when connection fails', (
+      tester,
+    ) async {
+      final spyService = _StubErrorSpotifyService('CouldNotFindSpotifyApp');
+      await tester.pumpWidget(
+        buildSpotifyMenuScreen(
+          status: SpotifyConnectionStatus.error,
+          spotifyService: spyService,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Status: Error Connecting'), findsOneWidget);
+      expect(find.text('CouldNotFindSpotifyApp'), findsOneWidget);
+    });
   });
 
   group('SpotifyNowPlayingScreen Widget Tests', () {
@@ -147,31 +155,42 @@ void main() {
       );
     });
 
-    testWidgets('renders track title and artist when metadata is present', (
-      tester,
-    ) async {
-      final sampleMetadata = MusicMetadata(
-        trackName: 'Starboy',
-        trackArtistNames: ['The Weeknd'],
-        albumName: 'Starboy (Deluxe)',
-        albumArtistName: 'The Weeknd',
-        trackDuration: 230000,
-        isOnDevice: false,
-        filePath: 'spotify:track:sample',
-        thumbnailPath: 'https://i.scdn.co/image/sample',
-      );
+    testWidgets(
+      'renders track metadata and dispatches seekTo via SeekBar',
+      (tester) async {
+        final spySpotify = _StubErrorSpotifyService(null);
+        final sampleMetadata = MusicMetadata(
+          trackName: 'Starboy',
+          trackArtistNames: ['The Weeknd'],
+          albumName: 'Starboy (Deluxe)',
+          albumArtistName: 'The Weeknd',
+          trackDuration: 230000,
+          isOnDevice: false,
+          filePath: 'spotify:track:sample',
+          thumbnailPath: 'https://i.scdn.co/image/sample',
+        );
 
-      await tester.pumpWidget(
-        buildSpotifyNowPlayingScreen(metadata: sampleMetadata),
-      );
-      await tester.pump(const Duration(milliseconds: 400));
+        await tester.pumpWidget(
+          buildSpotifyNowPlayingScreen(
+            metadata: sampleMetadata,
+            spotifyService: spySpotify,
+          ),
+        );
+        await tester.pump(const Duration(milliseconds: 400));
 
-      expect(find.text('Starboy'), findsOneWidget);
-      expect(find.text('The Weeknd'), findsOneWidget);
+        expect(find.text('Starboy'), findsOneWidget);
+        expect(find.text('The Weeknd'), findsOneWidget);
+        expect(find.text('0:00'), findsOneWidget);
+        expect(find.text('-3:50'), findsOneWidget);
 
-      await tester.pumpWidget(const SizedBox.shrink());
-      await tester.pump(const Duration(seconds: 3));
-    });
+        await tester.tap(find.byType(SeekBar));
+        await tester.pump();
+        expect(spySpotify.seekToCalled, isTrue);
+
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump(const Duration(seconds: 3));
+      },
+    );
   });
 
   group('SpotifyPlaylistsScreen Widget Tests', () {
@@ -211,34 +230,61 @@ void main() {
   });
 
   group('SpotifyPlaylistTracksScreen Widget Tests', () {
-    testWidgets('renders playlist tracks cleanly', (tester) async {
-      const playlist = SpotifyPlaylist(
-        id: 'pl1',
-        name: 'Chill Mix',
-        uri: 'spotify:playlist:pl1',
-        trackCount: 1,
-      );
-      const track = SpotifyTrackItem(
-        id: 'tr1',
-        name: 'Nightcall',
-        artistName: 'Kavinsky',
-        albumName: 'OutRun',
-        uri: 'spotify:track:tr1',
-        durationMs: 258000,
-      );
+    testWidgets(
+      'renders tracks, cache banner, and platform notice on unsupported tap',
+      (tester) async {
+        const playlist = SpotifyPlaylist(
+          id: 'pl1',
+          name: 'Chill Mix',
+          uri: 'spotify:playlist:pl1',
+          trackCount: 1,
+        );
+        const track = SpotifyTrackItem(
+          id: 'tr1',
+          name: 'Nightcall',
+          artistName: 'Kavinsky',
+          albumName: 'OutRun',
+          uri: 'spotify:track:tr1',
+          durationMs: 258000,
+        );
 
-      await tester.pumpWidget(
-        buildSpotifyPlaylistTracksScreen(
-          playlist: playlist,
-          state: const SpotifyTrackListState(tracks: [track]),
-        ),
-      );
-      await tester.pumpAndSettle();
+        await tester.pumpWidget(
+          buildSpotifyPlaylistTracksScreen(
+            playlist: playlist,
+            state: const SpotifyTrackListState(
+              tracks: [track],
+              isFromCache: true,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
 
-      expect(find.text('Chill Mix'), findsOneWidget);
-      expect(find.text('Nightcall - Kavinsky'), findsOneWidget);
-    });
+        expect(find.text('Chill Mix'), findsOneWidget);
+        expect(find.text('Offline Cache'), findsOneWidget);
+        expect(find.text('Nightcall - Kavinsky'), findsOneWidget);
+
+        await tester.tap(find.text('Nightcall - Kavinsky'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Platform Notice'), findsOneWidget);
+      },
+    );
   });
+}
+
+class _StubErrorSpotifyService extends SpotifyService {
+  final String? _error;
+  bool seekToCalled = false;
+
+  _StubErrorSpotifyService(this._error);
+
+  @override
+  String? get lastErrorMessage => _error;
+
+  @override
+  Future<void> seekTo({required int positionMs}) async {
+    seekToCalled = true;
+  }
 }
 
 class _FakeSpotifyConnectionNotifier extends SpotifyConnectionNotifier {

@@ -46,6 +46,7 @@ class SpotifyApiException implements Exception {
 
 class SpotifyLibraryService {
   static const String _baseUrl = 'https://api.spotify.com/v1';
+  static const int _maxPages = 10;
 
   final SpotifyHttpGet _httpGet;
 
@@ -64,7 +65,10 @@ class SpotifyLibraryService {
       final HttpClientResponse response = await request.close().timeout(
         const Duration(seconds: 15),
       );
-      final String body = await response.transform(utf8.decoder).join();
+      final String body = await response
+          .transform(utf8.decoder)
+          .join()
+          .timeout(const Duration(seconds: 15));
       return SpotifyHttpResponse(
         statusCode: response.statusCode,
         body: body,
@@ -94,29 +98,51 @@ class SpotifyLibraryService {
     return jsonDecode(response.body) as Map<String, dynamic>;
   }
 
+  Uri? _nextSpotifyUri(Object? nextUrl) {
+    if (nextUrl is! String || nextUrl.isEmpty) {
+      return null;
+    }
+    final Uri? parsed = Uri.tryParse(nextUrl);
+    if (parsed == null ||
+        parsed.scheme != 'https' ||
+        parsed.host != 'api.spotify.com') {
+      return null;
+    }
+    return parsed;
+  }
+
   Future<List<SpotifyPlaylist>> fetchUserPlaylists({
     required String accessToken,
   }) async {
-    final Uri uri = Uri.parse('$_baseUrl/me/playlists?limit=50');
-    final SpotifyHttpResponse response = await _httpGet(
-      uri,
-      _authHeaders(accessToken),
-    );
-    final Map<String, dynamic> data = _decodeResponse(response);
-    final List<dynamic> rawItems =
-        (data['items'] as List<dynamic>?) ?? const [];
-
     final List<SpotifyPlaylist> playlists = [
       SpotifyPlaylist.likedSongs(),
     ];
 
-    for (final dynamic item in rawItems) {
-      if (item is Map<String, dynamic>) {
-        final SpotifyPlaylist playlist = SpotifyPlaylist.fromSpotifyJson(item);
-        if (playlist.id.isNotEmpty) {
-          playlists.add(playlist);
+    Uri? nextUri = Uri.parse('$_baseUrl/me/playlists?limit=50');
+    int pages = 0;
+
+    while (nextUri != null && pages < _maxPages) {
+      pages++;
+      final SpotifyHttpResponse response = await _httpGet(
+        nextUri,
+        _authHeaders(accessToken),
+      );
+      final Map<String, dynamic> data = _decodeResponse(response);
+      final List<dynamic> rawItems =
+          (data['items'] as List<dynamic>?) ?? const [];
+
+      for (final dynamic item in rawItems) {
+        if (item is Map<String, dynamic>) {
+          final SpotifyPlaylist playlist = SpotifyPlaylist.fromSpotifyJson(
+            item,
+          );
+          if (playlist.id.isNotEmpty) {
+            playlists.add(playlist);
+          }
         }
       }
+
+      nextUri = _nextSpotifyUri(data['next']);
     }
 
     return playlists;
@@ -127,40 +153,52 @@ class SpotifyLibraryService {
     required String playlistId,
   }) async {
     final bool isLiked = playlistId == SpotifyPlaylist.likedSongsId;
-    final Uri primaryUri = isLiked
+    Uri? nextUri = isLiked
         ? Uri.parse('$_baseUrl/me/tracks?limit=50')
         : Uri.parse(
             '$_baseUrl/playlists/$playlistId/items'
             '?limit=100&additional_types=track',
           );
 
-    SpotifyHttpResponse response = await _httpGet(
-      primaryUri,
-      _authHeaders(accessToken),
-    );
-
-    if (!isLiked && response.statusCode == 404) {
-      final Uri fallbackUri = Uri.parse(
-        '$_baseUrl/playlists/$playlistId/tracks'
-        '?limit=100&additional_types=track',
-      );
-      response = await _httpGet(fallbackUri, _authHeaders(accessToken));
-    }
-
-    final Map<String, dynamic> data = _decodeResponse(response);
-    final List<dynamic> rawItems =
-        (data['items'] as List<dynamic>?) ?? const [];
-
     final List<SpotifyTrackItem> tracks = [];
-    for (final dynamic entry in rawItems) {
-      if (entry is Map<String, dynamic>) {
-        final SpotifyTrackItem? track = SpotifyTrackItem.fromPlaylistEntryJson(
-          entry,
+    int rawIndex = 0;
+    int pages = 0;
+
+    while (nextUri != null && pages < _maxPages) {
+      pages++;
+      SpotifyHttpResponse response = await _httpGet(
+        nextUri,
+        _authHeaders(accessToken),
+      );
+
+      if (pages == 1 && !isLiked && response.statusCode == 404) {
+        final Uri fallbackUri = Uri.parse(
+          '$_baseUrl/playlists/$playlistId/tracks'
+          '?limit=100&additional_types=track',
         );
-        if (track != null) {
-          tracks.add(track);
+        response = await _httpGet(fallbackUri, _authHeaders(accessToken));
+      }
+
+      final Map<String, dynamic> data = _decodeResponse(response);
+      final List<dynamic> rawItems =
+          (data['items'] as List<dynamic>?) ?? const [];
+
+      for (final dynamic entry in rawItems) {
+        final int currentRawIndex = rawIndex;
+        rawIndex++;
+        if (entry is Map<String, dynamic>) {
+          final SpotifyTrackItem? track =
+              SpotifyTrackItem.fromPlaylistEntryJson(
+                entry,
+                playlistIndex: currentRawIndex,
+              );
+          if (track != null) {
+            tracks.add(track);
+          }
         }
       }
+
+      nextUri = _nextSpotifyUri(data['next']);
     }
 
     return tracks;

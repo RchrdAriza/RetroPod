@@ -31,7 +31,19 @@ class _SpotifyNowPlayingScreenState
   final String routeName = Routes.spotifyNowPlaying.name;
   Timer? _positionTicker;
   int _lastKnownPositionMs = 0;
+  bool _lastSyncedIsPlaying = false;
+  String? _lastSyncedTrackUri;
   DateTime? _lastPositionUpdateTime;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        _syncPosition(ref.read(spotifyPlayerStateProvider).asData?.value);
+      }
+    });
+  }
 
   @override
   void dispose() {
@@ -43,14 +55,23 @@ class _SpotifyNowPlayingScreenState
     if (playerState == null) {
       _positionTicker?.cancel();
       _positionTicker = null;
+      _lastKnownPositionMs = 0;
+      _lastSyncedIsPlaying = false;
+      _lastSyncedTrackUri = null;
+      _lastPositionUpdateTime = null;
       return;
     }
 
     final int newPosition = playerState.playbackPosition;
     final bool isPlaying = !playerState.isPaused;
+    final String? trackUri = playerState.track?.uri;
 
-    if (_lastKnownPositionMs != newPosition) {
+    if (_lastSyncedTrackUri != trackUri ||
+        _lastKnownPositionMs != newPosition ||
+        _lastSyncedIsPlaying != isPlaying) {
+      _lastSyncedTrackUri = trackUri;
       _lastKnownPositionMs = newPosition;
+      _lastSyncedIsPlaying = isPlaying;
       _lastPositionUpdateTime = DateTime.now();
     }
 
@@ -98,14 +119,16 @@ class _SpotifyNowPlayingScreenState
       deviceButtonsServiceProvider,
       (prev, next) => unawaited(_deviceControlHandler(prev, next)),
     );
+    ref.listen<AsyncValue<PlayerState?>>(
+      spotifyPlayerStateProvider,
+      (prev, next) => _syncPosition(next.asData?.value),
+    );
 
     final PlayerState? playerState = ref
         .watch(spotifyPlayerStateProvider)
         .asData
         ?.value;
     final MusicMetadata? metadata = ref.watch(spotifyTrackMetadataProvider);
-
-    _syncPosition(playerState);
 
     if (metadata == null) {
       return CupertinoPageScaffold(
@@ -202,6 +225,9 @@ class _SpotifyNowPlayingScreenState
                     value: currentDuration <= totalDuration
                         ? currentDuration
                         : totalDuration,
+                    onSeek: (int seconds) => ref
+                        .read(spotifyServiceProvider)
+                        .seekTo(positionMs: seconds * 1000),
                   ),
                   SizedBox(
                     width: 35,

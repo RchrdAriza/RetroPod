@@ -56,25 +56,81 @@ class _SpotifyPlaylistTracksScreenState
     setState(() => selectedDisplayItem = index);
 
     final SpotifyService spotifyService = ref.read(spotifyServiceProvider);
-    if (!spotifyService.isConnected && spotifyService.isSupportedPlatform) {
-      await ref
+    if (!spotifyService.isSupportedPlatform) {
+      await _showPlaybackNotice(
+        title: 'Platform Notice',
+        message:
+            'Spotify App Remote connects directly to the Spotify '
+            'mobile app on Android and iOS.',
+      );
+      return;
+    }
+
+    if (!spotifyService.isConnected) {
+      final bool connected = await ref
           .read(spotifyConnectionStateProvider.notifier)
           .connect(
             clientId: defaultSpotifyClientId,
             redirectUri: defaultSpotifyRedirectUri,
           );
+      if (!mounted) {
+        return;
+      }
+      if (!connected) {
+        await _showPlaybackNotice(
+          title: 'Spotify Connection Failed',
+          message:
+              spotifyService.lastErrorMessage ??
+              'Unable to connect to the Spotify app.',
+        );
+        return;
+      }
+    }
+
+    final bool started = await spotifyService.playFromPlaylist(
+      playlistUri: widget.playlist.uri,
+      trackIndex: track.playlistIndex,
+      fallbackTrackUri: track.uri,
+    );
+    if (!mounted) {
+      return;
+    }
+    if (!started) {
+      await _showPlaybackNotice(
+        title: 'Playback Failed',
+        message:
+            spotifyService.lastErrorMessage ??
+            'Unable to start playback in Spotify.',
+      );
+      return;
     }
 
     await ref.read(playbackSourceProvider.notifier).switchToSpotify();
-    await spotifyService.playFromPlaylist(
-      playlistUri: widget.playlist.uri,
-      trackIndex: index,
-      fallbackTrackUri: track.uri,
-    );
-
     if (mounted) {
       unawaited(context.pushNamed(Routes.spotifyNowPlaying.name));
     }
+  }
+
+  Future<void> _showPlaybackNotice({
+    required String title,
+    required String message,
+  }) async {
+    if (!mounted) {
+      return;
+    }
+    await showCupertinoDialog<void>(
+      context: context,
+      builder: (BuildContext ctx) => CupertinoAlertDialog(
+        title: Text(title),
+        content: Text(message),
+        actions: [
+          CupertinoDialogAction(
+            child: const Text('OK'),
+            onPressed: () => Navigator.of(ctx).pop(),
+          ),
+        ],
+      ),
+    );
   }
 
   @override

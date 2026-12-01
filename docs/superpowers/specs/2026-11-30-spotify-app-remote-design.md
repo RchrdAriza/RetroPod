@@ -1,8 +1,8 @@
 # Design Document: Spotify App Remote Integration for RetroPod
 
-Date: 2026-11-30
-Author: RetroPod Engineering Team
-Status: Draft for Review
+Date: 2026-12-01
+Author: RetroPod Contributors
+Status: Implemented
 
 ## 1. Intent and Why
 
@@ -22,13 +22,13 @@ The goal of this feature is to add bi-directional Spotify connectivity using the
 - Create a dedicated `SpotifyService` and Riverpod providers to manage connection lifecycle, track state, and player controls.
 - Provide a dedicated Spotify section on RetroPod's main menu with:
   - "Now Playing": direct view of currently streaming or offline-downloaded Spotify track.
-  - "Connect / Disconnect": explicit connection status toggle.
+  - "Playlists": browse user playlists and Liked Songs with local offline cache and `[Offline]` marks.
+  - "Connect to Spotify / Disconnect": explicit connection status toggle.
 - Map Click Wheel inputs dynamically preserving iPod authenticity:
   - Bottom Button: Play / Pause toggle (routes to Spotify when Spotify is active).
   - Next Button: Skip to next track.
   - Previous Button: Skip to previous track / restart track.
-  - Center Button: Select / cycle screen detail modes.
-  - Wheel Rotation: Scrub progress or volume depending on the screen mode.
+  - Touch / SeekBar tap: Seek directly within the active Spotify track.
 - Render Spotify album art, track title, artist name, duration, and elapsed time accurately on the RetroPod iPod Classic LCD screen.
 - Synchronize audio playback preemption: starting Spotify pauses local audio, and starting local audio pauses Spotify.
 - Route the top-level "Now Playing" main menu item dynamically to Spotify Now Playing whenever Spotify is actively streaming or paused with active queue.
@@ -121,35 +121,40 @@ Think of RetroPod as a precision dual-spindle lathe or antique gramophone mechan
   - `Future<void> skipPrevious()`: Skips to previous track or restarts current.
   - `Future<void> seekTo({required int positionMs})`: Seeks to position.
   - `Future<void> toggleShuffle()`: Toggles shuffle state on Spotify.
-  - `Future<void> toggleRepeat()`: Cycles repeat mode on Spotify.
+  - `Future<void> setRepeatMode(SpotifyRepeatMode repeatMode)`: Sets repeat mode on Spotify.
+  - `Future<bool> playFromPlaylist({required String playlistUri, required int trackIndex, required String fallbackTrackUri})`: Starts playlist playback at an exact index or falls back to track URI.
   - `Future<Uint8List?> getImage({required ImageUri imageUri})`: Fetches album artwork thumbnail.
 
-### 5.2 State Management: `lib/core/providers/spotify_providers.dart`
-- `spotifyServiceProvider`: Provider for `SpotifyService`.
-- `spotifyConnectionStateProvider`: StateNotifier/Notifier tracking connection status (`disconnected`, `connecting`, `connected`, `error`).
-- `spotifyPlayerStateProvider`: StreamProvider consuming `playerStateStream`.
-- `spotifyTrackMetadataProvider`: Computes normalized `MusicMetadata` from Spotify's `Track` object so RetroPod's UI can reuse existing widgets seamlessly.
-- `playbackSourceProvider`: Tracks active source (`local` vs `spotify`) ensuring mutual audio preemption.
+### 5.2 State Management & Library Caching
+- `lib/core/providers/spotify_providers.dart`:
+  - `spotifyServiceProvider`: Provider for `SpotifyService`.
+  - `spotifyConnectionStateProvider`: Notifier tracking connection status (`disconnected`, `connecting`, `connected`, `error`) and clearing cached library state on disconnect.
+  - `spotifyPlayerStateProvider`: StreamProvider consuming `playerStateStream`.
+  - `spotifyTrackMetadataProvider`: Computes normalized `MusicMetadata` from Spotify's `Track` object.
+  - `playbackSourceProvider` (`lib/core/providers/playback_source_provider.dart`): Tracks active source (`local` vs `spotify`) ensuring mutual audio preemption.
+- `lib/core/services/spotify_library_service.dart` & `lib/core/providers/spotify_library_providers.dart`:
+  - Fetches paginated user playlists, Liked Songs (`/v1/me/tracks`), and playlist tracks (`/v1/playlists/{id}/items` with `/tracks` 404 fallback and original `playlistIndex` tracking).
+  - Caches playlists, tracks, and user `[Offline]` playlist markers in `SharedPreferencesWithCache`.
 
 ### 5.3 UI Flow and Navigation
 1. **Main Menu**: Add "Spotify" entry in `MainMenuScreen`.
 2. **Spotify Menu Screen (`SpotifyMenuScreen`)**:
-   - Status header: Connected or Disconnected.
+   - Status header: Connected, Connecting, Disconnected, or Error Connecting with error detail.
    - List options:
      - "Now Playing": Pushes to `SpotifyNowPlayingScreen`.
-     - "Connect / Reconnect": Triggers authentication and connection.
-     - "Disconnect": Releases remote connection.
+     - "Playlists": Pushes to `SpotifyPlaylistsScreen` and `SpotifyPlaylistTracksScreen`.
+     - "Connect to Spotify": Triggers authentication and connection.
+     - "Disconnect": Releases remote connection and clears cached Spotify lists.
 3. **Now Playing Screen (`SpotifyNowPlayingScreen`)**:
-   - Reuses iPod Classic layout: album cover on the left, track title, artist name, album name on the right, elapsed time bar at the bottom with play/pause status icon.
-   - Click Wheel handlers mapped to `SpotifyService`.
+   - Reuses iPod Classic layout: album cover on the left, track title, artist name, album name on the right, interactive `SeekBar` at the bottom calling `SpotifyService.seekTo`.
+   - Click Wheel handlers routed via `device_buttons_service_provider.dart` and `CustomScreen`.
 4. **Top-Level "Now Playing" Integration**:
-   - When Spotify is the active source, clicking "Now Playing" on the main menu opens the Spotify Now Playing screen.
+   - When Spotify is the active source, clicking "Now Playing" on the main menu opens `SpotifyNowPlayingScreen`.
 
 ### 5.4 Configuration and Credentials
 - Client ID and Redirect URI:
-  - Default configured via compile-time `--dart-define=SPOTIFY_CLIENT_ID=...`.
-  - Configurable in RetroPod Settings under a dedicated "Spotify" preference option.
-- Platform checks: On Windows, Linux, and macOS desktop environments where Spotify App Remote native SDK is not present, the UI cleanly informs the user: "Spotify App Remote is supported on mobile devices. Desktop support is coming soon."
+  - Configured via compile-time `--dart-define=SPOTIFY_CLIENT_ID=...` and `--dart-define=SPOTIFY_REDIRECT_URI=retropod://spotify-callback`.
+- Platform checks: On desktop and web environments where Spotify App Remote native SDK is not present, the UI informs the user via a notice dialog instead of invoking native channel calls.
 
 ---
 

@@ -20,12 +20,50 @@ class SpotifyService {
   bool _isConnected = false;
   String? _lastErrorMessage;
   String? _accessToken;
+  Completer<bool>? _connectInFlight;
+  StreamSubscription<ConnectionStatus>? _connectionSubscription;
+  final StreamController<bool> _connectionChangesController =
+      StreamController<bool>.broadcast();
 
   bool get isConnected => _isConnected;
 
   String? get lastErrorMessage => _lastErrorMessage;
 
   String? get accessToken => _accessToken;
+
+  Stream<bool> get onConnectionChanged => _connectionChangesController.stream;
+
+  Future<void> dispose() async {
+    await _connectionSubscription?.cancel();
+    _connectionSubscription = null;
+    await _connectionChangesController.close();
+  }
+
+  void _ensureConnectionListener() {
+    if (!isSupportedPlatform || _connectionSubscription != null) {
+      return;
+    }
+    try {
+      _connectionSubscription = SpotifySdk.subscribeConnectionStatus().listen(
+        (ConnectionStatus status) {
+          if (_isConnected != status.connected) {
+            _isConnected = status.connected;
+            if (!status.connected && status.errorMessage != null) {
+              _lastErrorMessage = status.errorMessage;
+            }
+            if (!_connectionChangesController.isClosed) {
+              _connectionChangesController.add(status.connected);
+            }
+          }
+        },
+        onError: (Object error) {
+          debugPrint('Spotify connection status stream error: $error');
+        },
+      );
+    } catch (e) {
+      debugPrint('Error subscribing to Spotify connection status: $e');
+    }
+  }
 
   bool get isSupportedPlatform {
     if (kIsWeb) {
@@ -64,6 +102,39 @@ class SpotifyService {
   }
 
   Future<bool> connect({
+    required String clientId,
+    required String redirectUri,
+  }) async {
+    final Completer<bool>? activeConnect = _connectInFlight;
+    if (activeConnect != null) {
+      return activeConnect.future;
+    }
+
+    final Completer<bool> completer = Completer<bool>();
+    _connectInFlight = completer;
+
+    try {
+      final bool result = await _performConnect(
+        clientId: clientId,
+        redirectUri: redirectUri,
+      );
+      if (!completer.isCompleted) {
+        completer.complete(result);
+      }
+      return result;
+    } catch (e) {
+      if (!completer.isCompleted) {
+        completer.complete(false);
+      }
+      return false;
+    } finally {
+      if (identical(_connectInFlight, completer)) {
+        _connectInFlight = null;
+      }
+    }
+  }
+
+  Future<bool> _performConnect({
     required String clientId,
     required String redirectUri,
   }) async {
@@ -106,7 +177,9 @@ class SpotifyService {
         ).timeout(const Duration(seconds: 15));
       }
       _isConnected = connected;
-      if (!connected) {
+      if (connected) {
+        _ensureConnectionListener();
+      } else {
         _lastErrorMessage = 'Spotify connection was not established.';
       }
       return connected;
@@ -139,6 +212,8 @@ class SpotifyService {
 
   Future<bool> disconnect() async {
     _accessToken = null;
+    await _connectionSubscription?.cancel();
+    _connectionSubscription = null;
     if (!isSupportedPlatform || !_isConnected) {
       _isConnected = false;
       return true;
