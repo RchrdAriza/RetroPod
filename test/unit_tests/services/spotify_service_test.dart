@@ -1,6 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:retropod/core/services/spotify_service.dart';
-import 'package:spotify_sdk/models/image_uri.dart';
 import 'package:spotify_sdk/spotify_sdk.dart';
 
 void main() {
@@ -32,7 +31,7 @@ void main() {
       );
       await expectLater(spotifyService.toggleShuffle(), completes);
       await expectLater(
-        spotifyService.setRepeatMode(RepeatMode.track),
+        spotifyService.setRepeatMode(SpotifyRepeatMode.track),
         completes,
       );
     });

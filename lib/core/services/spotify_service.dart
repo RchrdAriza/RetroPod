@@ -3,8 +3,6 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
-import 'package:spotify_sdk/models/image_uri.dart';
-import 'package:spotify_sdk/models/player_state.dart';
 import 'package:spotify_sdk/spotify_sdk.dart';
 
 class SpotifyService {
@@ -149,7 +147,7 @@ class SpotifyService {
     }
   }
 
-  Future<void> setRepeatMode(RepeatMode repeatMode) async {
+  Future<void> setRepeatMode(SpotifyRepeatMode repeatMode) async {
     if (!isSupportedPlatform || !_isConnected) {
       return;
     }

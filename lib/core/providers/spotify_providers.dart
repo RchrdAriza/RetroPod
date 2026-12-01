@@ -4,7 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:retropod/core/models/music_metadata.dart';
 import 'package:retropod/core/providers/playback_source_provider.dart';
 import 'package:retropod/core/services/spotify_service.dart';
-import 'package:spotify_sdk/models/player_state.dart';
+import 'package:spotify_sdk/spotify_sdk.dart';
 
 enum SpotifyConnectionStatus {
   disconnected,

@@ -16,7 +16,7 @@ import 'package:retropod/features/now_playing/models/now_playing_model.dart';
 import 'package:retropod/features/now_playing/widgets/now_playing_widget.dart';
 import 'package:retropod/features/now_playing/widgets/seek_bar.dart';
 import 'package:retropod/features/status_bar/widgets/status_bar.dart';
-import 'package:spotify_sdk/models/player_state.dart';
+import 'package:spotify_sdk/spotify_sdk.dart' show PlayerState;
 
 class SpotifyNowPlayingScreen extends ConsumerStatefulWidget {
   const SpotifyNowPlayingScreen({super.key});
