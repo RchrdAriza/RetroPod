@@ -57,7 +57,7 @@ void main() {
       tester,
     ) async {
       await tester.pumpWidget(
-        buildSpotifyMenuScreen(status: SpotifyConnectionStatus.disconnected),
+        buildSpotifyMenuScreen(),
       );
       await tester.pumpAndSettle();
 
@@ -83,7 +83,7 @@ void main() {
       tester,
     ) async {
       await tester.pumpWidget(
-        buildSpotifyNowPlayingScreen(metadata: null),
+        buildSpotifyNowPlayingScreen(),
       );
       await tester.pumpAndSettle();
 
@@ -102,8 +102,6 @@ void main() {
         albumName: 'Starboy',
         albumArtistName: 'The Weeknd',
         trackDuration: 230000,
-        genres: const [],
-        originalSongIndex: 0,
         isOnDevice: false,
         filePath: 'spotify:track:sample',
         thumbnailPath: 'https://i.scdn.co/image/sample',

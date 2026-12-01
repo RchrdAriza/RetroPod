@@ -1,11 +1,10 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:spotify_sdk/models/player_state.dart';
-
 import 'package:retropod/core/models/music_metadata.dart';
 import 'package:retropod/core/providers/playback_source_provider.dart';
 import 'package:retropod/core/services/spotify_service.dart';
+import 'package:spotify_sdk/models/player_state.dart';
 
 enum SpotifyConnectionStatus {
   disconnected,
@@ -71,7 +70,7 @@ final spotifyPlayerStateProvider = StreamProvider<PlayerState?>((ref) {
 });
 
 final spotifyTrackMetadataProvider = Provider<MusicMetadata?>((ref) {
-  final playerState = ref.watch(spotifyPlayerStateProvider).valueOrNull;
+  final playerState = ref.watch(spotifyPlayerStateProvider).asData?.value;
   final track = playerState?.track;
 
   if (track == null) {
@@ -99,8 +98,6 @@ final spotifyTrackMetadataProvider = Provider<MusicMetadata?>((ref) {
     albumName: albumName,
     albumArtistName: artistName,
     trackDuration: track.duration,
-    genres: const [],
-    originalSongIndex: 0,
     isOnDevice: false,
     filePath: track.uri,
     thumbnailPath: thumbnailPath,

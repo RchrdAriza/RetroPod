@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:spotify_sdk/models/image_uri.dart';
-import 'package:spotify_sdk/models/repeat_mode.dart';
 import 'package:retropod/core/services/spotify_service.dart';
+import 'package:spotify_sdk/models/image_uri.dart';
+import 'package:spotify_sdk/spotify_sdk.dart';
 
 void main() {
   group('SpotifyService', () {
@@ -39,7 +39,7 @@ void main() {
 
     test('getImage returns null when unsupported or disconnected', () async {
       final result = await spotifyService.getImage(
-        imageUri: const ImageUri('spotify:image:sample'),
+        imageUri: ImageUri('spotify:image:sample'),
       );
       expect(result, isNull);
     });

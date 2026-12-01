@@ -46,7 +46,7 @@ class DeviceButtonsServiceNotifier extends Notifier<DeviceAction?> {
     final PlaybackSource playbackSource = ref.read(playbackSourceProvider);
     if (playbackSource == PlaybackSource.spotify) {
       final spotifyService = ref.read(spotifyServiceProvider);
-      final playerState = ref.read(spotifyPlayerStateProvider).valueOrNull;
+      final playerState = ref.read(spotifyPlayerStateProvider).asData?.value;
       if (playerState?.isPaused ?? true) {
         await spotifyService.resume();
       } else {

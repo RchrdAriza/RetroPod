@@ -3,8 +3,7 @@ import 'dart:async';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:just_audio/just_audio.dart';
-import 'package:spotify_sdk/models/player_state.dart';
+import 'package:just_audio/just_audio.dart' show LoopMode;
 import 'package:retropod/core/extensions/build_context_extensions.dart';
 import 'package:retropod/core/extensions/go_router_extensions.dart';
 import 'package:retropod/core/models/music_metadata.dart';
@@ -17,6 +16,7 @@ import 'package:retropod/features/now_playing/models/now_playing_model.dart';
 import 'package:retropod/features/now_playing/widgets/now_playing_widget.dart';
 import 'package:retropod/features/now_playing/widgets/seek_bar.dart';
 import 'package:retropod/features/status_bar/widgets/status_bar.dart';
+import 'package:spotify_sdk/models/player_state.dart';
 
 class SpotifyNowPlayingScreen extends ConsumerStatefulWidget {
   const SpotifyNowPlayingScreen({super.key});
@@ -94,11 +94,15 @@ class _SpotifyNowPlayingScreenState
 
   @override
   Widget build(BuildContext context) {
-    ref.listen(deviceButtonsServiceProvider, _deviceControlHandler);
+    ref.listen<DeviceAction?>(
+      deviceButtonsServiceProvider,
+      (prev, next) => unawaited(_deviceControlHandler(prev, next)),
+    );
 
-    final PlayerState? playerState = ref.watch(
-      spotifyPlayerStateProvider,
-    ).valueOrNull;
+    final PlayerState? playerState = ref
+        .watch(spotifyPlayerStateProvider)
+        .asData
+        ?.value;
     final MusicMetadata? metadata = ref.watch(spotifyTrackMetadataProvider);
 
     _syncPosition(playerState);
