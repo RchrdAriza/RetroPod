@@ -2,6 +2,8 @@
 
 # RetroPod
 
+**Language:** English | [Español](README.es.md)
+
 ![RetroPod App Screenshots](assets/images/hero_readme.webp)
 
 Introducing "RetroPod" - Your Timeless Audio Experience

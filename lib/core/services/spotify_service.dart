@@ -48,8 +48,8 @@ class SpotifyService {
         (ConnectionStatus status) {
           if (_isConnected != status.connected) {
             _isConnected = status.connected;
-            if (!status.connected && status.errorMessage != null) {
-              _lastErrorMessage = status.errorMessage;
+            if (!status.connected) {
+              _lastErrorMessage = 'Spotify connection was closed.';
             }
             if (!_connectionChangesController.isClosed) {
               _connectionChangesController.add(status.connected);
