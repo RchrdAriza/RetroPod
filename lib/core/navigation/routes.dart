@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:retropod/core/constants/keys.dart';
 import 'package:retropod/core/extensions/build_context_extensions.dart';
 import 'package:retropod/core/models/music_metadata.dart';
+import 'package:retropod/core/models/spotify_models.dart';
 import 'package:retropod/core/navigation/page_not_found_screen.dart';
 import 'package:retropod/features/app_startup/screens/splash_screen.dart';
 import 'package:retropod/features/custom_screen_elements/custom_scroll_behavior.dart';
@@ -51,6 +52,8 @@ import 'package:retropod/features/settings/screens/skin_selection_screen.dart';
 import 'package:retropod/features/sleep_timer/screens/sleep_timer_screen.dart';
 import 'package:retropod/features/spotify/screens/spotify_menu_screen.dart';
 import 'package:retropod/features/spotify/screens/spotify_now_playing_screen.dart';
+import 'package:retropod/features/spotify/screens/spotify_playlist_tracks_screen.dart';
+import 'package:retropod/features/spotify/screens/spotify_playlists_screen.dart';
 
 enum Routes {
   splash,
@@ -96,7 +99,9 @@ enum Routes {
   videoPlayer,
   // Spotify features
   spotifyMenu,
-  spotifyNowPlaying;
+  spotifyNowPlaying,
+  spotifyPlaylists,
+  spotifyPlaylistTracks;
 
   @override
   String toString() {
@@ -189,6 +194,10 @@ enum Routes {
         return 'Spotify';
       case spotifyNowPlaying:
         return context.localization.nowPlayingScreenTitle;
+      case spotifyPlaylists:
+        return context.localization.playlistsScreenTitle;
+      case spotifyPlaylistTracks:
+        return context.localization.songsScreenTitle;
     }
   }
 }
@@ -754,6 +763,25 @@ final routerProvider = Provider(
                     parentNavigatorKey: rootNavigatorKey,
                     pageBuilder: (context, state) =>
                         const CupertinoPage(child: SpotifyNowPlayingScreen()),
+                  ),
+                  GoRoute(
+                    path: Routes.spotifyPlaylists.name,
+                    name: Routes.spotifyPlaylists.name,
+                    parentNavigatorKey: menuNavigatorKey,
+                    pageBuilder: (context, state) =>
+                        const CupertinoPage(child: SpotifyPlaylistsScreen()),
+                    routes: [
+                      GoRoute(
+                        path: Routes.spotifyPlaylistTracks.name,
+                        name: Routes.spotifyPlaylistTracks.name,
+                        parentNavigatorKey: menuNavigatorKey,
+                        pageBuilder: (context, state) => CupertinoPage(
+                          child: SpotifyPlaylistTracksScreen(
+                            playlist: state.extra as SpotifyPlaylist,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),

@@ -6,6 +6,16 @@ import 'package:retropod/core/providers/playback_source_provider.dart';
 import 'package:retropod/core/services/spotify_service.dart';
 import 'package:spotify_sdk/spotify_sdk.dart';
 
+const String defaultSpotifyClientId = String.fromEnvironment(
+  'SPOTIFY_CLIENT_ID',
+  defaultValue: 'retropod-spotify-client',
+);
+
+const String defaultSpotifyRedirectUri = String.fromEnvironment(
+  'SPOTIFY_REDIRECT_URI',
+  defaultValue: 'retropod://spotify-callback',
+);
+
 enum SpotifyConnectionStatus {
   disconnected,
   connecting,

@@ -11,18 +11,9 @@ import 'package:retropod/core/widgets/display_list_tile.dart';
 import 'package:retropod/features/custom_screen_elements/custom_screen.dart';
 import 'package:retropod/features/status_bar/widgets/status_bar.dart';
 
-const String defaultSpotifyClientId = String.fromEnvironment(
-  'SPOTIFY_CLIENT_ID',
-  defaultValue: 'retropod-spotify-client',
-);
-
-const String defaultSpotifyRedirectUri = String.fromEnvironment(
-  'SPOTIFY_REDIRECT_URI',
-  defaultValue: 'retropod://spotify-callback',
-);
-
 enum _SpotifyMenuDisplayItems {
   nowPlaying,
+  playlists,
   connect,
   disconnect;
 
@@ -30,6 +21,8 @@ enum _SpotifyMenuDisplayItems {
     switch (this) {
       case nowPlaying:
         return context.localization.nowPlayingScreenTitle;
+      case playlists:
+        return context.localization.playlistsScreenTitle;
       case connect:
         return 'Connect to Spotify';
       case disconnect:
@@ -63,6 +56,9 @@ class _SpotifyMenuScreenState extends ConsumerState<SpotifyMenuScreen>
     switch (item) {
       case _SpotifyMenuDisplayItems.nowPlaying:
         await context.pushNamed(Routes.spotifyNowPlaying.name);
+        break;
+      case _SpotifyMenuDisplayItems.playlists:
+        await context.pushNamed(Routes.spotifyPlaylists.name);
         break;
       case _SpotifyMenuDisplayItems.connect:
         final SpotifyService service = ref.read(spotifyServiceProvider);

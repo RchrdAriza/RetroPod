@@ -2,9 +2,13 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:retropod/core/models/music_metadata.dart';
+import 'package:retropod/core/models/spotify_models.dart';
+import 'package:retropod/core/providers/spotify_library_providers.dart';
 import 'package:retropod/core/providers/spotify_providers.dart';
 import 'package:retropod/features/spotify/screens/spotify_menu_screen.dart';
 import 'package:retropod/features/spotify/screens/spotify_now_playing_screen.dart';
+import 'package:retropod/features/spotify/screens/spotify_playlist_tracks_screen.dart';
+import 'package:retropod/features/spotify/screens/spotify_playlists_screen.dart';
 import 'package:retropod/l10n/generated/app_localizations.dart';
 
 void main() {
@@ -52,6 +56,55 @@ void main() {
     );
   }
 
+  Widget buildSpotifyPlaylistsScreen({
+    required SpotifyPlaylistListState state,
+    Set<String> initialMarkedIds = const {},
+  }) {
+    final container = ProviderContainer(
+      overrides: [
+        spotifyPlaylistsProvider.overrideWith(
+          () => _FakeSpotifyPlaylistsNotifier(state),
+        ),
+        spotifyOfflineMarkedIdsProvider.overrideWith(
+          () => _FakeSpotifyOfflineMarkedIdsNotifier(initialMarkedIds),
+        ),
+      ],
+    );
+
+    return UncontrolledProviderScope(
+      container: container,
+      child: const CupertinoApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        locale: Locale('en'),
+        home: SpotifyPlaylistsScreen(),
+      ),
+    );
+  }
+
+  Widget buildSpotifyPlaylistTracksScreen({
+    required SpotifyPlaylist playlist,
+    required SpotifyTrackListState state,
+  }) {
+    final container = ProviderContainer(
+      overrides: [
+        spotifyPlaylistTracksProvider(playlist.id).overrideWith(
+          (ref) async => state,
+        ),
+      ],
+    );
+
+    return UncontrolledProviderScope(
+      container: container,
+      child: CupertinoApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        locale: const Locale('en'),
+        home: SpotifyPlaylistTracksScreen(playlist: playlist),
+      ),
+    );
+  }
+
   group('SpotifyMenuScreen Widget Tests', () {
     testWidgets('renders menu title, status banner, and options', (
       tester,
@@ -64,6 +117,7 @@ void main() {
       expect(find.text('Spotify'), findsOneWidget);
       expect(find.text('Status: Disconnected'), findsOneWidget);
       expect(find.text('Now Playing'), findsOneWidget);
+      expect(find.text('Playlists'), findsOneWidget);
       expect(find.text('Connect to Spotify'), findsOneWidget);
       expect(find.text('Disconnect'), findsOneWidget);
     });
@@ -119,6 +173,72 @@ void main() {
       await tester.pump(const Duration(seconds: 3));
     });
   });
+
+  group('SpotifyPlaylistsScreen Widget Tests', () {
+    testWidgets('renders playlists and filters marked offline playlists', (
+      tester,
+    ) async {
+      final liked = SpotifyPlaylist.likedSongs();
+      const mix = SpotifyPlaylist(
+        id: 'pl1',
+        name: 'Gym Mix',
+        uri: 'spotify:playlist:pl1',
+        trackCount: 15,
+      );
+
+      await tester.pumpWidget(
+        buildSpotifyPlaylistsScreen(
+          state: SpotifyPlaylistListState(
+            playlists: [liked, mix],
+            isFromCache: true,
+          ),
+          initialMarkedIds: {'pl1'},
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Offline Cache'), findsOneWidget);
+      expect(find.text('Liked Songs'), findsOneWidget);
+      expect(find.text('[Offline] Gym Mix'), findsOneWidget);
+
+      await tester.tap(find.text('[All]'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('[Marked Only]'), findsOneWidget);
+      expect(find.text('Liked Songs'), findsNothing);
+      expect(find.text('[Offline] Gym Mix'), findsOneWidget);
+    });
+  });
+
+  group('SpotifyPlaylistTracksScreen Widget Tests', () {
+    testWidgets('renders playlist tracks cleanly', (tester) async {
+      const playlist = SpotifyPlaylist(
+        id: 'pl1',
+        name: 'Chill Mix',
+        uri: 'spotify:playlist:pl1',
+        trackCount: 1,
+      );
+      const track = SpotifyTrackItem(
+        id: 'tr1',
+        name: 'Nightcall',
+        artistName: 'Kavinsky',
+        albumName: 'OutRun',
+        uri: 'spotify:track:tr1',
+        durationMs: 258000,
+      );
+
+      await tester.pumpWidget(
+        buildSpotifyPlaylistTracksScreen(
+          playlist: playlist,
+          state: const SpotifyTrackListState(tracks: [track]),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Chill Mix'), findsOneWidget);
+      expect(find.text('Nightcall - Kavinsky'), findsOneWidget);
+    });
+  });
 }
 
 class _FakeSpotifyConnectionNotifier extends SpotifyConnectionNotifier {
@@ -129,5 +249,28 @@ class _FakeSpotifyConnectionNotifier extends SpotifyConnectionNotifier {
   @override
   SpotifyConnectionStatus build() {
     return initialStatus;
+  }
+}
+
+class _FakeSpotifyPlaylistsNotifier extends SpotifyPlaylistsNotifier {
+  final SpotifyPlaylistListState initialState;
+
+  _FakeSpotifyPlaylistsNotifier(this.initialState);
+
+  @override
+  Future<SpotifyPlaylistListState> build() async {
+    return initialState;
+  }
+}
+
+class _FakeSpotifyOfflineMarkedIdsNotifier
+    extends SpotifyOfflineMarkedIdsNotifier {
+  final Set<String> initialIds;
+
+  _FakeSpotifyOfflineMarkedIdsNotifier(this.initialIds);
+
+  @override
+  Set<String> build() {
+    return initialIds;
   }
 }

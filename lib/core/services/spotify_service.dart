@@ -6,20 +6,61 @@ import 'package:flutter/services.dart';
 import 'package:spotify_sdk/spotify_sdk.dart';
 
 class SpotifyService {
+  static const String defaultScopes =
+      'app-remote-control,'
+      'user-read-private,'
+      'user-read-playback-state,'
+      'user-modify-playback-state,'
+      'playlist-read-private,'
+      'playlist-read-collaborative,'
+      'user-library-read';
+
   SpotifyService();
 
   bool _isConnected = false;
   String? _lastErrorMessage;
+  String? _accessToken;
 
   bool get isConnected => _isConnected;
 
   String? get lastErrorMessage => _lastErrorMessage;
+
+  String? get accessToken => _accessToken;
 
   bool get isSupportedPlatform {
     if (kIsWeb) {
       return false;
     }
     return Platform.isAndroid || Platform.isIOS;
+  }
+
+  Future<String?> ensureAccessToken({
+    required String clientId,
+    required String redirectUri,
+    bool forceRefresh = false,
+  }) async {
+    if (!isSupportedPlatform || clientId.trim().isEmpty) {
+      return null;
+    }
+    if (!forceRefresh && _accessToken != null && _accessToken!.isNotEmpty) {
+      return _accessToken;
+    }
+    try {
+      final String token = await SpotifySdk.getAccessToken(
+        clientId: clientId,
+        redirectUrl: redirectUri,
+        scope: defaultScopes,
+      ).timeout(const Duration(seconds: 45));
+      if (token.isNotEmpty) {
+        _accessToken = token;
+        return token;
+      }
+      return null;
+    } catch (e) {
+      _lastErrorMessage = e.toString();
+      debugPrint('Error getting Spotify access token: $e');
+      return null;
+    }
   }
 
   Future<bool> connect({
@@ -53,11 +94,11 @@ class SpotifyService {
         final String token = await SpotifySdk.getAccessToken(
           clientId: clientId,
           redirectUrl: redirectUri,
-          scope:
-              'app-remote-control,'
-              'user-read-playback-state,'
-              'user-modify-playback-state',
+          scope: defaultScopes,
         ).timeout(const Duration(seconds: 45));
+        if (token.isNotEmpty) {
+          _accessToken = token;
+        }
         connected = await SpotifySdk.connectToSpotifyRemote(
           clientId: clientId,
           redirectUrl: redirectUri,
@@ -97,6 +138,7 @@ class SpotifyService {
   }
 
   Future<bool> disconnect() async {
+    _accessToken = null;
     if (!isSupportedPlatform || !_isConnected) {
       _isConnected = false;
       return true;
@@ -200,6 +242,42 @@ class SpotifyService {
     } catch (e) {
       debugPrint('Error setting Spotify repeat mode: $e');
     }
+  }
+
+  Future<bool> playUri({required String spotifyUri}) async {
+    if (!isSupportedPlatform || !_isConnected || spotifyUri.isEmpty) {
+      return false;
+    }
+    try {
+      await SpotifySdk.play(spotifyUri: spotifyUri);
+      return true;
+    } catch (e) {
+      _lastErrorMessage = e.toString();
+      debugPrint('Error playing Spotify URI: $e');
+      return false;
+    }
+  }
+
+  Future<bool> playFromPlaylist({
+    required String playlistUri,
+    required int trackIndex,
+    required String fallbackTrackUri,
+  }) async {
+    if (!isSupportedPlatform || !_isConnected) {
+      return false;
+    }
+    if (playlistUri.isNotEmpty) {
+      try {
+        await SpotifySdk.skipToIndex(
+          spotifyUri: playlistUri,
+          trackIndex: trackIndex,
+        );
+        return true;
+      } catch (e) {
+        debugPrint('skipToIndex failed, falling back to playUri: $e');
+      }
+    }
+    return playUri(spotifyUri: fallbackTrackUri);
   }
 
   Future<Uint8List?> getImage({required ImageUri imageUri}) async {
