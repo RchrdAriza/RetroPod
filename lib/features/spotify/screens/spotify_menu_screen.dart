@@ -120,6 +120,7 @@ class _SpotifyMenuScreenState extends ConsumerState<SpotifyMenuScreen>
     final SpotifyConnectionStatus connectionStatus = ref.watch(
       spotifyConnectionStateProvider,
     );
+    final String? lastError = ref.read(spotifyServiceProvider).lastErrorMessage;
 
     return CupertinoPageScaffold(
       child: Column(
@@ -136,12 +137,32 @@ class _SpotifyMenuScreenState extends ConsumerState<SpotifyMenuScreen>
                 ),
               ),
             ),
-            child: Text(
-              'Status: ${_statusText(connectionStatus)}',
-              style: const TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-              ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Status: ${_statusText(connectionStatus)}',
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                if (connectionStatus == SpotifyConnectionStatus.error &&
+                    lastError != null &&
+                    lastError.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    child: Text(
+                      lastError,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 10,
+                        color: CupertinoColors.systemRed,
+                      ),
+                    ),
+                  ),
+              ],
             ),
           ),
           Flexible(

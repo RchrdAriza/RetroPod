@@ -51,6 +51,7 @@ void main() {
       );
       expect(connected, isFalse);
       expect(spotifyService.isConnected, isFalse);
+      expect(spotifyService.lastErrorMessage, isNotNull);
     });
   });
 }

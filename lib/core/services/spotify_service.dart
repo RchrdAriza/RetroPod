@@ -9,8 +9,11 @@ class SpotifyService {
   SpotifyService();
 
   bool _isConnected = false;
+  String? _lastErrorMessage;
 
   bool get isConnected => _isConnected;
+
+  String? get lastErrorMessage => _lastErrorMessage;
 
   bool get isSupportedPlatform {
     if (kIsWeb) {
@@ -23,8 +26,17 @@ class SpotifyService {
     required String clientId,
     required String redirectUri,
   }) async {
+    _lastErrorMessage = null;
     if (!isSupportedPlatform) {
-      debugPrint('Spotify App Remote is not supported on this platform.');
+      _lastErrorMessage =
+          'Spotify App Remote is not supported on this platform.';
+      debugPrint(_lastErrorMessage);
+      return false;
+    }
+
+    if (clientId.trim().isEmpty) {
+      _lastErrorMessage = 'Missing Spotify Client ID.';
+      debugPrint(_lastErrorMessage);
       return false;
     }
 
@@ -34,18 +46,25 @@ class SpotifyService {
         redirectUrl: redirectUri,
       );
       _isConnected = connected;
+      if (!connected) {
+        _lastErrorMessage = 'Spotify connection was not established.';
+      }
       return connected;
     } on PlatformException catch (e) {
+      _lastErrorMessage = e.message ?? e.code;
       debugPrint(
-        'SpotifySdk.connectToSpotifyRemote PlatformException: ${e.message}',
+        'SpotifySdk.connectToSpotifyRemote PlatformException: '
+        '$_lastErrorMessage',
       );
       _isConnected = false;
       return false;
     } on MissingPluginException catch (e) {
-      debugPrint('SpotifySdk MissingPluginException: ${e.message}');
+      _lastErrorMessage = e.message ?? 'Missing Spotify plugin.';
+      debugPrint('SpotifySdk MissingPluginException: $_lastErrorMessage');
       _isConnected = false;
       return false;
     } catch (e) {
+      _lastErrorMessage = e.toString();
       debugPrint('Unexpected error connecting to Spotify App Remote: $e');
       _isConnected = false;
       return false;
