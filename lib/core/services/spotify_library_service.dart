@@ -95,7 +95,16 @@ class SpotifyLibraryService {
         message: response.body,
       );
     }
-    return jsonDecode(response.body) as Map<String, dynamic>;
+    try {
+      final dynamic decoded = jsonDecode(response.body);
+      if (decoded is Map<String, dynamic>) {
+        return decoded;
+      }
+    } catch (_) {}
+    throw const SpotifyApiException(
+      statusCode: 502,
+      message: 'Invalid JSON payload returned by Spotify API.',
+    );
   }
 
   Uri? _nextSpotifyUri(Object? nextUrl) {
@@ -153,10 +162,11 @@ class SpotifyLibraryService {
     required String playlistId,
   }) async {
     final bool isLiked = playlistId == SpotifyPlaylist.likedSongsId;
+    final String encodedPlaylistId = Uri.encodeComponent(playlistId);
     Uri? nextUri = isLiked
         ? Uri.parse('$_baseUrl/me/tracks?limit=50')
         : Uri.parse(
-            '$_baseUrl/playlists/$playlistId/items'
+            '$_baseUrl/playlists/$encodedPlaylistId/items'
             '?limit=100&additional_types=track',
           );
 
@@ -173,7 +183,7 @@ class SpotifyLibraryService {
 
       if (pages == 1 && !isLiked && response.statusCode == 404) {
         final Uri fallbackUri = Uri.parse(
-          '$_baseUrl/playlists/$playlistId/tracks'
+          '$_baseUrl/playlists/$encodedPlaylistId/tracks'
           '?limit=100&additional_types=track',
         );
         response = await _httpGet(fallbackUri, _authHeaders(accessToken));

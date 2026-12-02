@@ -29,14 +29,14 @@ class _SpotifyPlaylistsScreenState extends ConsumerState<SpotifyPlaylistsScreen>
   @override
   List<SpotifyPlaylist> get displayItems {
     final SpotifyPlaylistListState? state = ref
-        .watch(spotifyPlaylistsProvider)
+        .read(spotifyPlaylistsProvider)
         .asData
         ?.value;
     final List<SpotifyPlaylist> all = state?.playlists ?? const [];
     if (!_onlyMarkedOffline) {
       return all;
     }
-    final Set<String> marked = ref.watch(spotifyOfflineMarkedIdsProvider);
+    final Set<String> marked = ref.read(spotifyOfflineMarkedIdsProvider);
     return all
         .where((SpotifyPlaylist p) => marked.contains(p.id))
         .toList(growable: false);

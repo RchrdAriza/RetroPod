@@ -44,6 +44,66 @@ Future<SharedPreferencesWithCache?> _getPrefs(Ref ref) async {
   }
 }
 
+List<T> _decodeCachedList<T>(
+  SharedPreferencesWithCache? prefs,
+  String key,
+  T Function(Map<String, dynamic>) fromJson,
+) {
+  final String? raw = prefs?.getString(key);
+  if (raw == null || raw.isEmpty) {
+    return const [];
+  }
+  try {
+    final List<dynamic> decoded = jsonDecode(raw) as List<dynamic>;
+    return decoded
+        .whereType<Map<String, dynamic>>()
+        .map(fromJson)
+        .toList();
+  } catch (_) {
+    return const [];
+  }
+}
+
+Future<void> _saveCachedList<T>(
+  SharedPreferencesWithCache? prefs,
+  String key,
+  List<T> items,
+  Map<String, dynamic> Function(T) toJson,
+) async {
+  if (prefs == null) {
+    return;
+  }
+  final String encoded = jsonEncode(items.map(toJson).toList());
+  await prefs.setString(key, encoded);
+}
+
+Future<List<T>?> _fetchWithSpotifyToken<T>(
+  Ref ref,
+  Future<List<T>> Function(String token) fetch,
+) async {
+  final SpotifyService spotifyService = ref.read(spotifyServiceProvider);
+  String? token = await spotifyService.ensureAccessToken(
+    clientId: defaultSpotifyClientId,
+    redirectUri: defaultSpotifyRedirectUri,
+  );
+  if (token == null || token.isEmpty) {
+    return null;
+  }
+  try {
+    return await fetch(token);
+  } on SpotifyAuthExpiredException {
+    token = await spotifyService.ensureAccessToken(
+      clientId: defaultSpotifyClientId,
+      redirectUri: defaultSpotifyRedirectUri,
+      forceRefresh: true,
+    );
+    if (token == null || token.isEmpty) {
+      return null;
+    }
+    return fetch(token);
+  }
+}
+
 final spotifyOfflineMarkedIdsProvider =
     NotifierProvider<SpotifyOfflineMarkedIdsNotifier, Set<String>>(
       SpotifyOfflineMarkedIdsNotifier.new,
@@ -92,54 +152,46 @@ class SpotifyPlaylistsNotifier
   }
 
   Future<SpotifyPlaylistListState> _loadPlaylists() async {
-    final SpotifyService spotifyService = ref.read(spotifyServiceProvider);
     final SpotifyLibraryService libraryService = ref.read(
       spotifyLibraryServiceProvider,
     );
+    final SharedPreferencesWithCache? prefs = await _getPrefs(ref);
 
     try {
-      String? token = await spotifyService.ensureAccessToken(
-        clientId: defaultSpotifyClientId,
-        redirectUri: defaultSpotifyRedirectUri,
-      );
-
-      if (token != null && token.isNotEmpty) {
-        try {
-          final List<SpotifyPlaylist> playlists = await libraryService
-              .fetchUserPlaylists(accessToken: token);
-          await _saveCachedPlaylists(playlists);
-          return SpotifyPlaylistListState(playlists: playlists);
-        } on SpotifyAuthExpiredException {
-          token = await spotifyService.ensureAccessToken(
-            clientId: defaultSpotifyClientId,
-            redirectUri: defaultSpotifyRedirectUri,
-            forceRefresh: true,
+      final List<SpotifyPlaylist>? playlists =
+          await _fetchWithSpotifyToken<SpotifyPlaylist>(
+            ref,
+            (String token) => libraryService.fetchUserPlaylists(
+              accessToken: token,
+            ),
           );
-          if (token != null && token.isNotEmpty) {
-            final List<SpotifyPlaylist> playlists = await libraryService
-                .fetchUserPlaylists(accessToken: token);
-            await _saveCachedPlaylists(playlists);
-            return SpotifyPlaylistListState(playlists: playlists);
-          }
-        }
+      if (playlists != null) {
+        await _saveCachedList<SpotifyPlaylist>(
+          prefs,
+          spotifyCachedPlaylistsKey,
+          playlists,
+          (SpotifyPlaylist p) => p.toJson(),
+        );
+        return SpotifyPlaylistListState(playlists: playlists);
       }
     } catch (e) {
-      final List<SpotifyPlaylist> cached = await _readCachedPlaylists();
-      if (cached.isNotEmpty) {
-        return SpotifyPlaylistListState(
-          playlists: cached,
-          isFromCache: true,
-          errorMessage: e.toString(),
-        );
-      }
+      final List<SpotifyPlaylist> cached = _decodeCachedList<SpotifyPlaylist>(
+        prefs,
+        spotifyCachedPlaylistsKey,
+        SpotifyPlaylist.fromJson,
+      );
       return SpotifyPlaylistListState(
-        playlists: const [],
-        isFromCache: true,
-        errorMessage: e.toString(),
+        playlists: cached,
+        isFromCache: cached.isNotEmpty,
+        errorMessage: cached.isEmpty ? e.toString() : null,
       );
     }
 
-    final List<SpotifyPlaylist> cached = await _readCachedPlaylists();
+    final List<SpotifyPlaylist> cached = _decodeCachedList<SpotifyPlaylist>(
+      prefs,
+      spotifyCachedPlaylistsKey,
+      SpotifyPlaylist.fromJson,
+    );
     return SpotifyPlaylistListState(
       playlists: cached,
       isFromCache: cached.isNotEmpty,
@@ -148,34 +200,6 @@ class SpotifyPlaylistsNotifier
           : null,
     );
   }
-
-  Future<void> _saveCachedPlaylists(List<SpotifyPlaylist> playlists) async {
-    final SharedPreferencesWithCache? prefs = await _getPrefs(ref);
-    if (prefs == null) {
-      return;
-    }
-    final String encoded = jsonEncode(
-      playlists.map((SpotifyPlaylist p) => p.toJson()).toList(),
-    );
-    await prefs.setString(spotifyCachedPlaylistsKey, encoded);
-  }
-
-  Future<List<SpotifyPlaylist>> _readCachedPlaylists() async {
-    final SharedPreferencesWithCache? prefs = await _getPrefs(ref);
-    final String? raw = prefs?.getString(spotifyCachedPlaylistsKey);
-    if (raw == null || raw.isEmpty) {
-      return const [];
-    }
-    try {
-      final List<dynamic> decoded = jsonDecode(raw) as List<dynamic>;
-      return decoded
-          .whereType<Map<String, dynamic>>()
-          .map(SpotifyPlaylist.fromJson)
-          .toList();
-    } catch (_) {
-      return const [];
-    }
-  }
 }
 
 final spotifyPlaylistTracksProvider = FutureProvider.family<
@@ -183,67 +207,36 @@ final spotifyPlaylistTracksProvider = FutureProvider.family<
   String
 >((ref, playlistId) async {
   ref.watch(spotifySessionRevisionProvider);
-  final SpotifyService spotifyService = ref.read(spotifyServiceProvider);
   final SpotifyLibraryService libraryService = ref.read(
     spotifyLibraryServiceProvider,
   );
   final SharedPreferencesWithCache? prefs = await _getPrefs(ref);
   final String cacheKey = '$spotifyCachedTracksPrefix$playlistId';
 
-  List<SpotifyTrackItem> readCache() {
-    final String? raw = prefs?.getString(cacheKey);
-    if (raw == null || raw.isEmpty) {
-      return const [];
-    }
-    try {
-      final List<dynamic> decoded = jsonDecode(raw) as List<dynamic>;
-      return decoded
-          .whereType<Map<String, dynamic>>()
-          .map(SpotifyTrackItem.fromJson)
-          .toList();
-    } catch (_) {
-      return const [];
-    }
-  }
-
   try {
-    String? token = await spotifyService.ensureAccessToken(
-      clientId: defaultSpotifyClientId,
-      redirectUri: defaultSpotifyRedirectUri,
-    );
-
-    if (token != null && token.isNotEmpty) {
-      List<SpotifyTrackItem> tracks;
-      try {
-        tracks = await libraryService.fetchPlaylistTracks(
-          accessToken: token,
-          playlistId: playlistId,
+    final List<SpotifyTrackItem>? tracks =
+        await _fetchWithSpotifyToken<SpotifyTrackItem>(
+          ref,
+          (String token) => libraryService.fetchPlaylistTracks(
+            accessToken: token,
+            playlistId: playlistId,
+          ),
         );
-      } on SpotifyAuthExpiredException {
-        token = await spotifyService.ensureAccessToken(
-          clientId: defaultSpotifyClientId,
-          redirectUri: defaultSpotifyRedirectUri,
-          forceRefresh: true,
-        );
-        if (token == null || token.isEmpty) {
-          rethrow;
-        }
-        tracks = await libraryService.fetchPlaylistTracks(
-          accessToken: token,
-          playlistId: playlistId,
-        );
-      }
-
-      if (prefs != null) {
-        final String encoded = jsonEncode(
-          tracks.map((SpotifyTrackItem t) => t.toJson()).toList(),
-        );
-        await prefs.setString(cacheKey, encoded);
-      }
+    if (tracks != null) {
+      await _saveCachedList<SpotifyTrackItem>(
+        prefs,
+        cacheKey,
+        tracks,
+        (SpotifyTrackItem t) => t.toJson(),
+      );
       return SpotifyTrackListState(tracks: tracks);
     }
   } catch (e) {
-    final List<SpotifyTrackItem> cached = readCache();
+    final List<SpotifyTrackItem> cached = _decodeCachedList<SpotifyTrackItem>(
+      prefs,
+      cacheKey,
+      SpotifyTrackItem.fromJson,
+    );
     return SpotifyTrackListState(
       tracks: cached,
       isFromCache: cached.isNotEmpty,
@@ -251,7 +244,11 @@ final spotifyPlaylistTracksProvider = FutureProvider.family<
     );
   }
 
-  final List<SpotifyTrackItem> cached = readCache();
+  final List<SpotifyTrackItem> cached = _decodeCachedList<SpotifyTrackItem>(
+    prefs,
+    cacheKey,
+    SpotifyTrackItem.fromJson,
+  );
   return SpotifyTrackListState(
     tracks: cached,
     isFromCache: cached.isNotEmpty,

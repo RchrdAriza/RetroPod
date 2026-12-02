@@ -247,5 +247,24 @@ void main() {
         throwsA(isA<SpotifyApiException>()),
       );
     });
+
+    test('encodes playlistId and handles invalid JSON safely', () async {
+      late Uri capturedUri;
+      final service = SpotifyLibraryService(
+        httpGet: (url, headers) async {
+          capturedUri = url;
+          return const SpotifyHttpResponse(statusCode: 200, body: 'not-json');
+        },
+      );
+
+      await expectLater(
+        service.fetchPlaylistTracks(
+          accessToken: 'token',
+          playlistId: 'bad/id?x=1',
+        ),
+        throwsA(isA<SpotifyApiException>()),
+      );
+      expect(capturedUri.path, '/v1/playlists/bad%2Fid%3Fx%3D1/items');
+    });
   });
 }

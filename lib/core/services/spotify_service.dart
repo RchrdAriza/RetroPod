@@ -242,81 +242,67 @@ class SpotifyService {
     }
   }
 
-  Future<void> resume() async {
+  Future<void> _runConnectedCommand(
+    String actionLabel,
+    Future<void> Function() action,
+  ) async {
     if (!isSupportedPlatform || !_isConnected) {
       return;
     }
     try {
-      await SpotifySdk.resume();
+      await action();
     } catch (e) {
-      debugPrint('Error resuming Spotify playback: $e');
+      debugPrint('Error $actionLabel: $e');
     }
   }
 
-  Future<void> pause() async {
-    if (!isSupportedPlatform || !_isConnected) {
-      return;
-    }
-    try {
-      await SpotifySdk.pause();
-    } catch (e) {
-      debugPrint('Error pausing Spotify playback: $e');
-    }
+  Future<void> resume() {
+    return _runConnectedCommand(
+      'resuming Spotify playback',
+      SpotifySdk.resume,
+    );
   }
 
-  Future<void> skipNext() async {
-    if (!isSupportedPlatform || !_isConnected) {
-      return;
-    }
-    try {
-      await SpotifySdk.skipNext();
-    } catch (e) {
-      debugPrint('Error skipping to next Spotify track: $e');
-    }
+  Future<void> pause() {
+    return _runConnectedCommand(
+      'pausing Spotify playback',
+      SpotifySdk.pause,
+    );
   }
 
-  Future<void> skipPrevious() async {
-    if (!isSupportedPlatform || !_isConnected) {
-      return;
-    }
-    try {
-      await SpotifySdk.skipPrevious();
-    } catch (e) {
-      debugPrint('Error skipping to previous Spotify track: $e');
-    }
+  Future<void> skipNext() {
+    return _runConnectedCommand(
+      'skipping to next Spotify track',
+      SpotifySdk.skipNext,
+    );
   }
 
-  Future<void> seekTo({required int positionMs}) async {
-    if (!isSupportedPlatform || !_isConnected) {
-      return;
-    }
-    try {
-      await SpotifySdk.seekTo(positionedMilliseconds: positionMs);
-    } catch (e) {
-      debugPrint('Error seeking in Spotify track: $e');
-    }
+  Future<void> skipPrevious() {
+    return _runConnectedCommand(
+      'skipping to previous Spotify track',
+      SpotifySdk.skipPrevious,
+    );
   }
 
-  Future<void> toggleShuffle() async {
-    if (!isSupportedPlatform || !_isConnected) {
-      return;
-    }
-    try {
-      await SpotifySdk.toggleShuffle();
-    } catch (e) {
-      debugPrint('Error toggling Spotify shuffle: $e');
-    }
+  Future<void> seekTo({required int positionMs}) {
+    return _runConnectedCommand(
+      'seeking in Spotify track',
+      () => SpotifySdk.seekTo(positionedMilliseconds: positionMs),
+    );
   }
 
-  Future<void> setRepeatMode(SpotifyRepeatMode repeatMode) async {
-    if (!isSupportedPlatform || !_isConnected) {
-      return;
-    }
-    try {
-      await SpotifySdk.setRepeatMode(repeatMode: repeatMode);
-    } catch (e) {
-      debugPrint('Error setting Spotify repeat mode: $e');
-    }
+  Future<void> toggleShuffle() {
+    return _runConnectedCommand(
+      'toggling Spotify shuffle',
+      SpotifySdk.toggleShuffle,
+    );
+  }
+
+  Future<void> setRepeatMode(SpotifyRepeatMode repeatMode) {
+    return _runConnectedCommand(
+      'setting Spotify repeat mode',
+      () => SpotifySdk.setRepeatMode(repeatMode: repeatMode),
+    );
   }
 
   Future<bool> playUri({required String spotifyUri}) async {

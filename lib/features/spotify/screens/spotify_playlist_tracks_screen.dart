@@ -36,7 +36,7 @@ class _SpotifyPlaylistTracksScreenState
   @override
   List<SpotifyTrackItem> get displayItems {
     return ref
-            .watch(spotifyPlaylistTracksProvider(widget.playlist.id))
+            .read(spotifyPlaylistTracksProvider(widget.playlist.id))
             .asData
             ?.value
             .tracks ??
