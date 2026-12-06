@@ -9,6 +9,7 @@ import 'package:permission_handler/permission_handler.dart';
 import 'package:retropod/core/constants/constants.dart';
 import 'package:retropod/core/models/music_metadata.dart';
 import 'package:retropod/core/providers/device_directory_provider.dart';
+import 'package:retropod/core/providers/filtered_audio_files_provider.dart';
 import 'package:retropod/core/services/audio_files_service.dart';
 
 enum LibraryMaintenancePhase {
@@ -384,6 +385,7 @@ class LibraryMaintenanceNotifier extends Notifier<LibraryMaintenanceState> {
       }
 
       ref.invalidate(audioFilesServiceProvider);
+      ref.invalidate(filteredAudioFilesProvider);
 
       state = state.copyWith(
         phase: LibraryMaintenancePhase.completed,
@@ -441,31 +443,46 @@ class LibraryMaintenanceNotifier extends Notifier<LibraryMaintenanceState> {
     return null;
   }
 
+  static String _cleanSearchTerm(String raw) {
+    return raw
+        .replaceAll(RegExp(r'\([^)]*\)'), ' ')
+        .replaceAll(RegExp(r'\[[^\]]*\]'), ' ')
+        .replaceAll(RegExp(r'^\d{1,2}\s*[-.]\s*'), '')
+        .replaceAll('_', ' ')
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim();
+  }
+
   Future<String?> _fetchOnlineCover({
     required HttpClient httpClient,
     required MusicMetadata song,
     required String thumbnailsDir,
   }) async {
-    final String title = song.getTrackName;
-    final String artist = song.getMainArtistName;
-    final String album = song.albumName ?? '';
+    final String title = _cleanSearchTerm(song.getTrackName);
+    final String rawArtist = song.getMainArtistName;
+    final String artist =
+        (rawArtist == 'Unknown Artist') ? '' : _cleanSearchTerm(rawArtist);
+    final String rawAlbum = song.albumName ?? '';
+    final String album =
+        (rawAlbum == 'Unknown Album') ? '' : _cleanSearchTerm(rawAlbum);
 
     final List<String> queries = [
-      if (artist.isNotEmpty && artist != 'Unknown Artist') '$artist $title',
-      if (album.isNotEmpty && album != 'Unknown Album') '$album $artist',
-      title,
+      if (artist.isNotEmpty && title.isNotEmpty) '$artist $title',
+      if (album.isNotEmpty && artist.isNotEmpty) '$artist $album',
+      if (title.isNotEmpty) title,
     ];
 
     for (final String query in queries) {
-      final String trimmed = query.trim();
-      if (trimmed.isEmpty) {
-        continue;
-      }
-      final String? artworkUrl = await _searchItunesArtworkUrl(
-        httpClient: httpClient,
-        term: trimmed,
-      );
+      final String? artworkUrl =
+          await _searchDeezerArtworkUrl(httpClient: httpClient, term: query) ??
+          await _searchItunesArtworkUrl(httpClient: httpClient, term: query) ??
+          await _searchMusicBrainzArtworkUrl(
+            httpClient: httpClient,
+            term: query,
+          );
+
       if (artworkUrl == null) {
+        await Future<void>.delayed(const Duration(milliseconds: 80));
         continue;
       }
 
@@ -482,6 +499,47 @@ class LibraryMaintenanceNotifier extends Notifier<LibraryMaintenanceState> {
     return null;
   }
 
+  Future<String?> _searchDeezerArtworkUrl({
+    required HttpClient httpClient,
+    required String term,
+  }) async {
+    try {
+      final Uri uri = Uri.https('api.deezer.com', '/search', {
+        'q': term,
+        'limit': '1',
+      });
+      final HttpClientRequest request = await httpClient.getUrl(uri);
+      request.headers.set(HttpHeaders.userAgentHeader, 'RetroPod/1.0');
+      final HttpClientResponse response = await request.close();
+      if (response.statusCode != 200) {
+        await response.drain<void>();
+        return null;
+      }
+
+      final String body = await response.transform(utf8.decoder).join();
+      final Map<String, dynamic> jsonMap =
+          jsonDecode(body) as Map<String, dynamic>;
+      final List<dynamic>? data = jsonMap['data'] as List<dynamic>?;
+      if (data == null || data.isEmpty) {
+        return null;
+      }
+
+      final Map<String, dynamic> first = data.first as Map<String, dynamic>;
+      final Map<String, dynamic>? album =
+          first['album'] as Map<String, dynamic>?;
+      if (album == null) {
+        return null;
+      }
+      final String? cover =
+          (album['cover_medium'] as String?) ??
+          (album['cover_big'] as String?) ??
+          (album['cover'] as String?);
+      return (cover != null && cover.isNotEmpty) ? cover : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
   Future<String?> _searchItunesArtworkUrl({
     required HttpClient httpClient,
     required String term,
@@ -494,6 +552,7 @@ class LibraryMaintenanceNotifier extends Notifier<LibraryMaintenanceState> {
         'limit': '1',
       });
       final HttpClientRequest request = await httpClient.getUrl(uri);
+      request.headers.set(HttpHeaders.userAgentHeader, 'RetroPod/1.0');
       final HttpClientResponse response = await request.close();
       if (response.statusCode != 200) {
         await response.drain<void>();
@@ -515,7 +574,57 @@ class LibraryMaintenanceNotifier extends Notifier<LibraryMaintenanceState> {
         return null;
       }
 
-      return artwork100.replaceAll('100x100bb', '600x600bb');
+      return artwork100.replaceAll('100x100bb', '300x300bb');
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<String?> _searchMusicBrainzArtworkUrl({
+    required HttpClient httpClient,
+    required String term,
+  }) async {
+    try {
+      final Uri uri = Uri.https('musicbrainz.org', '/ws/2/recording/', {
+        'query': term,
+        'limit': '1',
+        'fmt': 'json',
+      });
+      final HttpClientRequest request = await httpClient.getUrl(uri);
+      request.headers.set(
+        HttpHeaders.userAgentHeader,
+        'RetroPod/1.0 (https://github.com/RchrdAriza/RetroPod)',
+      );
+      final HttpClientResponse response = await request.close();
+      if (response.statusCode != 200) {
+        await response.drain<void>();
+        return null;
+      }
+
+      final String body = await response.transform(utf8.decoder).join();
+      final Map<String, dynamic> jsonMap =
+          jsonDecode(body) as Map<String, dynamic>;
+      final List<dynamic>? recordings =
+          jsonMap['recordings'] as List<dynamic>?;
+      if (recordings == null || recordings.isEmpty) {
+        return null;
+      }
+
+      final Map<String, dynamic> first =
+          recordings.first as Map<String, dynamic>;
+      final List<dynamic>? releases = first['releases'] as List<dynamic>?;
+      if (releases == null || releases.isEmpty) {
+        return null;
+      }
+
+      final Map<String, dynamic> release =
+          releases.first as Map<String, dynamic>;
+      final String? releaseId = release['id'] as String?;
+      if (releaseId == null || releaseId.isEmpty) {
+        return null;
+      }
+
+      return 'https://coverartarchive.org/release/$releaseId/front-250';
     } catch (_) {
       return null;
     }
@@ -529,6 +638,7 @@ class LibraryMaintenanceNotifier extends Notifier<LibraryMaintenanceState> {
   }) async {
     try {
       final HttpClientRequest request = await httpClient.getUrl(Uri.parse(url));
+      request.headers.set(HttpHeaders.userAgentHeader, 'RetroPod/1.0');
       final HttpClientResponse response = await request.close();
       if (response.statusCode != 200) {
         await response.drain<void>();

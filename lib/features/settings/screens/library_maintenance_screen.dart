@@ -132,6 +132,10 @@ class LibraryMaintenanceScreen extends ConsumerWidget {
                     titleText: 'Carátulas actualizadas',
                     valueText: '${state.coversUpdated}',
                   ),
+                  AboutListTile(
+                    titleText: 'Sin encontrar',
+                    valueText: '${state.coversFailed}',
+                  ),
                   if (state.errorMessage != null) ...[
                     const SizedBox(height: 6),
                     Text(
