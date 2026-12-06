@@ -34,6 +34,7 @@ enum _SettingsDisplayItems {
   showAppTutorial,
   rescanMusicFiles,
   excludeDirectories,
+  libraryMaintenance,
   resetSettings;
 
   String title(BuildContext context) {
@@ -76,6 +77,8 @@ enum _SettingsDisplayItems {
         return context.localization.resetSettingsTitle;
       case excludeDirectories:
         return context.localization.excludeDirectoriesScreenTitle;
+      case libraryMaintenance:
+        return 'Limpiar y Carátulas';
     }
   }
 }
@@ -179,6 +182,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
         break;
       case _SettingsDisplayItems.excludeDirectories:
         context.goNamed(Routes.excludeDirectories.name);
+        break;
+      case _SettingsDisplayItems.libraryMaintenance:
+        context.goNamed(Routes.libraryMaintenance.name);
         break;
       case _SettingsDisplayItems.resetSettings:
         await ref
