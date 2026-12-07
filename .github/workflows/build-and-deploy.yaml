@@ -26,7 +26,8 @@ on:
 
 env:
   FLUTTER_CHANNEL: "stable"
-  RUBY_VERSION: "3.2.2"
+  FLUTTER_VERSION: "3.50.2"
+  RUBY_VERSION: "3.4"
 
 permissions:
   contents: write
@@ -63,6 +64,7 @@ jobs:
         uses: subosito/flutter-action@v2
         with:
             channel: ${{ env.FLUTTER_CHANNEL }}
+            flutter-version: ${{ env.FLUTTER_VERSION }}
 
       - name: Generate Localizations
         run: flutter gen-l10n
@@ -93,6 +95,7 @@ jobs:
         uses: subosito/flutter-action@v2.16.0
         with:
           channel: ${{ env.FLUTTER_CHANNEL }}
+          flutter-version: ${{ env.FLUTTER_VERSION }}
           architecture: x64
           cache: true
       
@@ -145,6 +148,7 @@ jobs:
         uses: subosito/flutter-action@v2
         with:
           channel: ${{ env.FLUTTER_CHANNEL }}
+          flutter-version: ${{ env.FLUTTER_VERSION }}
 
       - name: Generate Localizations
         run: flutter gen-l10n
@@ -189,7 +193,7 @@ jobs:
         uses: subosito/flutter-action@v2.16.0
         with:
           channel: ${{ env.FLUTTER_CHANNEL }}
-          flutter-version: '3.44.9'
+          flutter-version: ${{ env.FLUTTER_VERSION }}
           cache: true
 
       - name: Create google_service_account.json

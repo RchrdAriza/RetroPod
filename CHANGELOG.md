@@ -1,4 +1,4 @@
-[1.14.1: re-added donate option in settings (Ko-fi), fixed null safety in track metadata, updated maintainer metadata](https://github.com/RchrdAriza/RetroPod/releases/tag/1.14.1)
+[1.14.1: re-added donate option in settings (Ko-fi), fixed null safety in track metadata, updated maintainer metadata, upgraded to Flutter 3.50.2, removed INTERNET permission from production builds](https://github.com/RchrdAriza/RetroPod/releases/tag/1.14.1)
 
 [prepared for F-Droid: reproducible builds, MIT license, free fonts](https://github.com/RchrdAriza/RetroPod/releases/tag/1.14.0)
 
