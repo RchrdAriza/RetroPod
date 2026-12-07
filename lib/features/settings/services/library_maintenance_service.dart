@@ -11,6 +11,7 @@ import 'package:retropod/core/models/music_metadata.dart';
 import 'package:retropod/core/providers/device_directory_provider.dart';
 import 'package:retropod/core/providers/filtered_audio_files_provider.dart';
 import 'package:retropod/core/services/audio_files_service.dart';
+import 'package:retropod/core/services/cover_art_store.dart';
 
 enum LibraryMaintenancePhase {
   idle,
@@ -330,6 +331,8 @@ class LibraryMaintenanceNotifier extends Notifier<LibraryMaintenanceState> {
         final String thumbnailsDir =
             '${docsDir.path}/RetroPod/thumbnails';
         Directory(thumbnailsDir).createSync(recursive: true);
+        final CoverArtStore coverStore = CoverArtStore.load(thumbnailsDir)
+          ..snapshotFromMetadata(allSongs);
 
         state = state.copyWith(
           phase: LibraryMaintenancePhase.fetchingArtwork,
@@ -370,6 +373,10 @@ class LibraryMaintenanceNotifier extends Notifier<LibraryMaintenanceState> {
               if (albumKey.isNotEmpty) {
                 albumArtCache.putIfAbsent(albumKey, () => resolvedCoverPath!);
               }
+              coverStore.recordCover(
+                song: song,
+                coverPath: resolvedCoverPath,
+              );
               await metadataBox.put(
                 song.key,
                 song.copyWith(thumbnailPath: resolvedCoverPath),
@@ -380,6 +387,7 @@ class LibraryMaintenanceNotifier extends Notifier<LibraryMaintenanceState> {
             }
           }
         } finally {
+          coverStore.save();
           httpClient.close(force: true);
         }
       }
@@ -653,10 +661,10 @@ class LibraryMaintenanceNotifier extends Notifier<LibraryMaintenanceState> {
         return null;
       }
 
-      final String safeId = (song.filePath ?? song.getTrackName).hashCode
-          .toUnsigned(32)
-          .toRadixString(16);
-      final String targetPath = p.join(thumbnailsDir, 'cover_$safeId.jpg');
+      final String targetPath = CoverArtStore.targetCoverPath(
+        thumbnailsDir: thumbnailsDir,
+        song: song,
+      );
       await File(targetPath).writeAsBytes(bytes, flush: true);
       return targetPath;
     } catch (_) {

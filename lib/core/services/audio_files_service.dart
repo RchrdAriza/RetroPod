@@ -12,6 +12,7 @@ import 'package:retropod/core/constants/online_audio_files_metadata.dart';
 import 'package:retropod/core/models/music_metadata.dart';
 import 'package:retropod/core/providers/device_directory_provider.dart';
 import 'package:retropod/core/repositories/metadata_reader_repository.dart';
+import 'package:retropod/core/services/cover_art_store.dart';
 import 'package:retropod/features/settings/controller/settings_preferences_controller.dart';
 
 final audioFilesServiceProvider =
@@ -56,8 +57,9 @@ class AudioFilesServiceNotifier
                     .extractMetadataFromDirectory,
                 newDirectory,
               );
-              await metadataBox.addAll(result);
-              return UnmodifiableListView(result);
+              final List<MusicMetadata> restored = _restoreSavedCovers(result);
+              await metadataBox.addAll(restored);
+              return UnmodifiableListView(restored);
             } else {
               return UnmodifiableListView([]);
             }
@@ -78,8 +80,9 @@ class AudioFilesServiceNotifier
               pickedFiles.files.map((f) => f.path!).toList(),
             );
 
-            await metadataBox.addAll(result);
-            return UnmodifiableListView(result);
+            final List<MusicMetadata> restored = _restoreSavedCovers(result);
+            await metadataBox.addAll(restored);
+            return UnmodifiableListView(restored);
           }
           // On Android Automatically Fetch Music Files
           else {
@@ -92,8 +95,9 @@ class AudioFilesServiceNotifier
                   .extractMetadataFromFiles,
               queriedSongs.map((e) => e.data).toList(growable: false),
             );
-            await metadataBox.addAll(result);
-            return UnmodifiableListView(result);
+            final List<MusicMetadata> restored = _restoreSavedCovers(result);
+            await metadataBox.addAll(restored);
+            return UnmodifiableListView(restored);
           }
         }
         // Return cached metadata
@@ -104,5 +108,15 @@ class AudioFilesServiceNotifier
     } catch (e) {
       return UnmodifiableListView([]);
     }
+  }
+
+  List<MusicMetadata> _restoreSavedCovers(List<MusicMetadata> songs) {
+    if (kIsWeb || !ref.read(deviceDirectoryProvider).hasValue) {
+      return songs;
+    }
+    final String thumbnailsDir =
+        '${ref.read(deviceDirectoryProvider).requireValue.documentsDirectory.path}/RetroPod/thumbnails';
+    final CoverArtStore store = CoverArtStore.load(thumbnailsDir);
+    return store.restoreMissingCovers(songs);
   }
 }

@@ -12,8 +12,10 @@ import 'package:retropod/core/constants/constants.dart';
 import 'package:retropod/core/extensions/build_context_extensions.dart';
 import 'package:retropod/core/models/music_metadata.dart';
 import 'package:retropod/core/navigation/routes.dart';
+import 'package:retropod/core/providers/device_directory_provider.dart';
 import 'package:retropod/core/services/audio_files_service.dart';
 import 'package:retropod/core/services/audio_player_service.dart';
+import 'package:retropod/core/services/cover_art_store.dart';
 import 'package:retropod/features/app_startup/controllers/splash_controller.dart';
 import 'package:retropod/features/music/playlist/models/playlist_model.dart';
 import 'package:retropod/features/settings/models/app_theme.dart';
@@ -323,7 +325,17 @@ class SettingsPreferencesControllerNotifier
   }
 
   Future<void> rescanMusicFiles({bool clearPlaylists = false}) async {
-    await Hive.box<MusicMetadata>(Constants.metadataBoxName).clear();
+    final Box<MusicMetadata> metadataBox = Hive.box<MusicMetadata>(
+      Constants.metadataBoxName,
+    );
+    if (!kIsWeb && ref.read(deviceDirectoryProvider).hasValue) {
+      final String thumbnailsDir =
+          '${ref.read(deviceDirectoryProvider).requireValue.documentsDirectory.path}/RetroPod/thumbnails';
+      CoverArtStore.load(thumbnailsDir)
+        ..snapshotFromMetadata(metadataBox.values)
+        ..save();
+    }
+    await metadataBox.clear();
     if (clearPlaylists) {
       await Hive.box<PlaylistModel>(Constants.playlistBoxName).clear();
     }
