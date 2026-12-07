@@ -1,0 +1,3 @@
+- Re-added the Donate option in Settings (Ko-fi)
+- Fixed crashes with tracks missing artist names or file paths
+- Updated maintainer and packaging metadata
