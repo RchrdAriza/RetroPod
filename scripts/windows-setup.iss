@@ -3,7 +3,7 @@
 #define MyAppPublisherURL "https://github.com/RchrdAriza/"
 #define MyAppURL "https://github.com/RchrdAriza/RetroPod"
 #define MyAppExeName "RetroPod.exe"
-#define MyAppContact "rchrdariza@gmail.com"
+#define MyAppContact "rchrdalv@gmail.com"
 #define MyAppCopyright "Copyright (C) 2025 rchrdariza"
 #define Workspace GetEnv("GITHUB_WORKSPACE")
 

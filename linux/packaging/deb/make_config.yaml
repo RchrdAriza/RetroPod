@@ -1,8 +1,8 @@
 display_name: RetroPod
 package_name: retropod
 maintainer:
-  name: Aditya
-  email: adeeteya@gmail.com
+  name: Richard Ariza
+  email: rchrdalv@gmail.com
 priority: optional
 section: x11
 installed_size: 9280

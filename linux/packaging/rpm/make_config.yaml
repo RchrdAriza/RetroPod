@@ -1,9 +1,9 @@
 icon: snap/gui/retropod.png
 summary: Local Music Player Inspired by the iPod Classic
 group: Applications/Multimedia
-vendor: adeeteya
-packager: Aditya R
-packagerEmail: adeeteya@gmail.com
+vendor: RchrdAriza
+packager: Richard Ariza
+packagerEmail: rchrdalv@gmail.com
 license: MIT
 url: https://github.com/RchrdAriza/RetroPod
 requires:
