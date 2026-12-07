@@ -77,15 +77,14 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cd build/web
-          tar -czf RetroPod-Web.tar.gz .
-          cd ../..
-          gh release upload ${{ inputs.version_number }} build/web/RetroPod-Web.tar.gz --clobber
+          tar -czf build/RetroPod-Web.tar.gz -C build/web .
+          gh release upload ${{ inputs.version_number }} build/RetroPod-Web.tar.gz --clobber
 
   build_linux:
     if: ${{ inputs.linux }}
     name: Build Linux
-    runs-on: ubuntu-latest
+    # rpmbuild on ubuntu-26.04 breaks fastforge rpm packaging
+    runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
       - name: Checkout
