@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -13,6 +14,7 @@ import 'package:retropod/core/extensions/build_context_extensions.dart';
 import 'package:retropod/core/navigation/routes.dart';
 import 'package:retropod/features/device/models/device_action.dart';
 import 'package:retropod/features/device/services/device_buttons_service_provider.dart';
+import 'package:retropod/features/device/utils/click_wheel_tracker.dart';
 import 'package:retropod/features/settings/controller/settings_preferences_controller.dart';
 import 'package:retropod/features/settings/models/click_wheel_sensitivity.dart';
 import 'package:retropod/features/settings/models/click_wheel_size.dart';
@@ -26,78 +28,44 @@ class DeviceControls extends ConsumerStatefulWidget {
 }
 
 class _DeviceControlsState extends ConsumerState<DeviceControls> {
-  Duration durationSinceLastScroll = Duration.zero;
+  final ClickWheelTracker _wheelTracker = ClickWheelTracker();
 
-  Future<void> onClickWheelScroll({
-    required DragUpdateDetails dragUpdateDetails,
+  void _onClickWheelStart({
+    required DragStartDetails details,
     required double radius,
-    required double smallThresholdRotationalChange,
-    required double bigThresholdRotationalChange,
-  }) async {
-    // Pan location on the wheel
-    final bool onTop = dragUpdateDetails.localPosition.dy <= radius;
-    final bool onLeftSide = dragUpdateDetails.localPosition.dx <= radius;
-    final bool onRightSide = !onLeftSide;
-    final bool onBottom = !onTop;
+    required double minTrackingRadius,
+  }) {
+    _wheelTracker.start(
+      localPosition: details.localPosition,
+      radius: radius,
+      minTrackingRadius: minTrackingRadius,
+    );
+  }
 
-    // Pan movements
-    final bool panUp = dragUpdateDetails.delta.dy <= 0.0;
-    final bool panLeft = dragUpdateDetails.delta.dx <= 0.0;
-    final bool panRight = !panLeft;
-    final bool panDown = !panUp;
-
-    // Absolute change on axis
-    final double yChange = dragUpdateDetails.delta.dy.abs();
-    final double xChange = dragUpdateDetails.delta.dx.abs();
-
-    // Directional change on wheel
-    final double verticalRotation =
-        (onRightSide && panDown) || (onLeftSide && panUp)
-        ? yChange
-        : yChange * -1;
-
-    final double horizontalRotation =
-        (onTop && panRight) || (onBottom && panLeft) ? xChange : xChange * -1;
-
-    // Total computed change
-    final double rotationalChange =
-        (verticalRotation + horizontalRotation) *
-        (dragUpdateDetails.delta.distance * 0.8);
-
-    int millisecondsSinceLastScroll = 0;
-    if (durationSinceLastScroll.inMinutes ==
-            dragUpdateDetails.sourceTimeStamp?.inMinutes &&
-        durationSinceLastScroll.inSeconds ==
-            dragUpdateDetails.sourceTimeStamp?.inSeconds) {
-      millisecondsSinceLastScroll =
-          dragUpdateDetails.sourceTimeStamp!.inMilliseconds -
-          durationSinceLastScroll.inMilliseconds;
-    } else {
-      durationSinceLastScroll =
-          dragUpdateDetails.sourceTimeStamp ?? Duration.zero;
+  void _onClickWheelUpdate({
+    required DragUpdateDetails details,
+    required double radius,
+    required double minTrackingRadius,
+    required ClickWheelSensitivity sensitivity,
+  }) {
+    final int steps = _wheelTracker.update(
+      localPosition: details.localPosition,
+      radius: radius,
+      minTrackingRadius: minTrackingRadius,
+      sensitivity: sensitivity,
+    );
+    if (steps == 0) {
+      return;
     }
 
-    final bool isForwardDirection = rotationalChange > 0;
-    final double absRotationalChange = rotationalChange.abs();
-
-    if ((absRotationalChange > bigThresholdRotationalChange) ||
-        (absRotationalChange > smallThresholdRotationalChange &&
-            millisecondsSinceLastScroll >
-                Constants.milliSecondsBeforeNextScroll)) {
-      await ref
-          .read(deviceButtonsServiceProvider.notifier)
-          .buttonPressVibrate();
-      await ref.read(deviceButtonsServiceProvider.notifier).clickWheelSound();
-      if (isForwardDirection) {
-        await ref
-            .read(deviceButtonsServiceProvider.notifier)
-            .setDeviceAction(DeviceAction.rotateForward);
-      } else {
-        await ref
-            .read(deviceButtonsServiceProvider.notifier)
-            .setDeviceAction(DeviceAction.rotateBackward);
-      }
-      durationSinceLastScroll = Duration.zero;
+    final DeviceAction action = steps > 0
+        ? DeviceAction.rotateForward
+        : DeviceAction.rotateBackward;
+    final DeviceButtonsServiceNotifier notifier = ref.read(
+      deviceButtonsServiceProvider.notifier,
+    );
+    for (int i = 0; i < steps.abs(); i++) {
+      notifier.triggerWheelStep(action);
     }
   }
 
@@ -141,49 +109,35 @@ class _DeviceControlsState extends ConsumerState<DeviceControls> {
         break;
     }
 
-    late final double smallThresholdRotationalChange;
-    late final double bigThresholdRotationalChange;
-    switch (clickWheelSensitivity) {
-      case ClickWheelSensitivity.veryLow:
-        smallThresholdRotationalChange =
-            Constants.clickWheelVeryLowSensitivitySmallThreshold;
-        bigThresholdRotationalChange =
-            Constants.clickWheelVeryLowSensitivityBigThreshold;
-        break;
-      case ClickWheelSensitivity.low:
-        smallThresholdRotationalChange =
-            Constants.clickWheelLowSensitivitySmallThreshold;
-        bigThresholdRotationalChange =
-            Constants.clickWheelLowSensitivityBigThreshold;
-        break;
-      case ClickWheelSensitivity.medium:
-        smallThresholdRotationalChange =
-            Constants.clickWheelMediumSensitivitySmallThreshold;
-        bigThresholdRotationalChange =
-            Constants.clickWheelMediumSensitivityBigThreshold;
-        break;
-      case ClickWheelSensitivity.high:
-        smallThresholdRotationalChange =
-            Constants.clickWheelHighSensitivitySmallThreshold;
-        bigThresholdRotationalChange =
-            Constants.clickWheelHighSensitivityBigThreshold;
-        break;
-    }
-
     return LayoutBuilder(
       builder: (context, constraints) {
         final double screenWidth = constraints.maxWidth + 40;
+        final double wheelDiameter = screenWidth * clickWheelRadiusRatio;
+        final double wheelRadius = wheelDiameter / 2;
+        final double selectButtonRadius =
+            (screenWidth * selectButtonRadiusRatio) / 2;
+        final double minTrackingRadius = math.max(
+          12,
+          selectButtonRadius * 0.7,
+        );
 
         return GestureDetector(
-          onPanUpdate: (dragUpdateDetails) => onClickWheelScroll(
-            dragUpdateDetails: dragUpdateDetails,
-            radius: (screenWidth * clickWheelRadiusRatio) / 2,
-            smallThresholdRotationalChange: smallThresholdRotationalChange,
-            bigThresholdRotationalChange: bigThresholdRotationalChange,
+          onPanStart: (details) => _onClickWheelStart(
+            details: details,
+            radius: wheelRadius,
+            minTrackingRadius: minTrackingRadius,
           ),
+          onPanUpdate: (details) => _onClickWheelUpdate(
+            details: details,
+            radius: wheelRadius,
+            minTrackingRadius: minTrackingRadius,
+            sensitivity: clickWheelSensitivity,
+          ),
+          onPanEnd: (_) => _wheelTracker.reset(),
+          onPanCancel: _wheelTracker.reset,
           child: Container(
-            height: screenWidth * clickWheelRadiusRatio,
-            width: screenWidth * clickWheelRadiusRatio,
+            height: wheelDiameter,
+            width: wheelDiameter,
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
               shape: BoxShape.circle,

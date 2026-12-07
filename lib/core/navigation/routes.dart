@@ -46,6 +46,7 @@ import 'package:retropod/features/settings/screens/about_screen.dart';
 import 'package:retropod/features/settings/screens/device_color_selection_screen.dart';
 import 'package:retropod/features/settings/screens/exclude_directories_screen.dart';
 import 'package:retropod/features/settings/screens/language_selection_screen.dart';
+import 'package:retropod/features/settings/screens/library_maintenance_screen.dart';
 import 'package:retropod/features/settings/screens/settings_preferences_screen.dart';
 import 'package:retropod/features/settings/screens/skin_selection_screen.dart';
 import 'package:retropod/features/sleep_timer/screens/sleep_timer_screen.dart';
@@ -59,6 +60,7 @@ enum Routes {
   deviceColor,
   deviceSkin,
   excludeDirectories,
+  libraryMaintenance,
   nowPlaying,
   nowPlayingMoreOptions,
   sleepTimer,
@@ -116,6 +118,8 @@ enum Routes {
         return 'Skins';
       case excludeDirectories:
         return context.localization.excludeDirectoriesScreenTitle;
+      case libraryMaintenance:
+        return 'Limpiar y Carátulas';
       case nowPlaying:
         return context.localization.nowPlayingScreenTitle;
       case nowPlayingMoreOptions:
@@ -291,6 +295,14 @@ final routerProvider = Provider(
                         },
                         pageBuilder: (context, state) => const CupertinoPage(
                           child: ExcludeDirectoriesScreen(),
+                        ),
+                      ),
+                      GoRoute(
+                        path: Routes.libraryMaintenance.name,
+                        name: Routes.libraryMaintenance.name,
+                        parentNavigatorKey: rootNavigatorKey,
+                        pageBuilder: (context, state) => const CupertinoPage(
+                          child: LibraryMaintenanceScreen(),
                         ),
                       ),
                     ],

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -14,27 +16,51 @@ mixin CustomPageScreen<T extends ConsumerStatefulWidget> on ConsumerState<T> {
   final int initialPage = 0;
   double currentPage = 0;
   int selectedDisplayItem = 0;
+  int _targetPage = 0;
+  bool _isAnimatingToTarget = false;
 
   void onSelectPressed();
 
   void onSelectLongPress() {}
 
   Future<void> scrollForward() async {
-    if (selectedDisplayItem < displayItems.length - 1) {
-      await pageController.nextPage(
-        duration: const Duration(milliseconds: 300),
-        curve: Curves.ease,
-      );
+    if (displayItems.isEmpty) {
+      return;
     }
+    final int nextPage = (_targetPage + 1).clamp(0, displayItems.length - 1);
+    if (nextPage == _targetPage) {
+      return;
+    }
+    _animateToTargetPage(nextPage);
   }
 
   Future<void> scrollBackward() async {
-    if (selectedDisplayItem > 0) {
-      await pageController.previousPage(
-        duration: const Duration(milliseconds: 300),
-        curve: Curves.ease,
-      );
+    if (displayItems.isEmpty) {
+      return;
     }
+    final int prevPage = (_targetPage - 1).clamp(0, displayItems.length - 1);
+    if (prevPage == _targetPage) {
+      return;
+    }
+    _animateToTargetPage(prevPage);
+  }
+
+  void _animateToTargetPage(int target) {
+    _targetPage = target;
+    _isAnimatingToTarget = true;
+    unawaited(
+      pageController
+          .animateToPage(
+            target,
+            duration: const Duration(milliseconds: 140),
+            curve: Curves.easeOutCubic,
+          )
+          .whenComplete(() {
+            if (mounted && _targetPage == target) {
+              _isAnimatingToTarget = false;
+            }
+          }),
+    );
   }
 
   void onMenuButtonPressed() {
@@ -104,14 +130,26 @@ mixin CustomPageScreen<T extends ConsumerStatefulWidget> on ConsumerState<T> {
   }
 
   void _updatePage() {
+    if (displayItems.isEmpty) {
+      return;
+    }
     setState(() {
       currentPage = pageController.page ?? currentPage;
-      selectedDisplayItem = currentPage.toInt();
+      selectedDisplayItem = currentPage.round().clamp(
+        0,
+        displayItems.length - 1,
+      );
+      if (!_isAnimatingToTarget) {
+        _targetPage = selectedDisplayItem;
+      }
     });
   }
 
   @override
   void initState() {
+    _targetPage = initialPage;
+    selectedDisplayItem = initialPage;
+    currentPage = initialPage.toDouble();
     pageController = PageController(
       initialPage: initialPage,
       viewportFraction: viewPortFraction,

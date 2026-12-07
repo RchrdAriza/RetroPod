@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -37,6 +38,13 @@ class DeviceButtonsServiceNotifier extends Notifier<DeviceAction?> {
     await Future.wait([buttonPressVibrate(), clickWheelSound()]);
     state = null;
     state = action;
+  }
+
+  void triggerWheelStep(DeviceAction action) {
+    state = null;
+    state = action;
+    unawaited(buttonPressVibrate());
+    unawaited(clickWheelSound());
   }
 
   Future<void> playPauseButtonClick() async {
