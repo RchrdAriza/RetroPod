@@ -26,7 +26,8 @@ on:
 
 env:
   FLUTTER_CHANNEL: "stable"
-  RUBY_VERSION: "3.2.2"
+  FLUTTER_VERSION: "3.50.2"
+  RUBY_VERSION: "3.4"
 
 permissions:
   contents: write
@@ -63,6 +64,7 @@ jobs:
         uses: subosito/flutter-action@v2
         with:
             channel: ${{ env.FLUTTER_CHANNEL }}
+            flutter-version: ${{ env.FLUTTER_VERSION }}
 
       - name: Generate Localizations
         run: flutter gen-l10n
@@ -75,15 +77,14 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cd build/web
-          tar -czf RetroPod-Web.tar.gz .
-          cd ../..
-          gh release upload ${{ inputs.version_number }} build/web/RetroPod-Web.tar.gz --clobber
+          tar -czf build/RetroPod-Web.tar.gz -C build/web .
+          gh release upload ${{ inputs.version_number }} build/RetroPod-Web.tar.gz --clobber
 
   build_linux:
     if: ${{ inputs.linux }}
     name: Build Linux
-    runs-on: ubuntu-latest
+    # rpmbuild on ubuntu-26.04 breaks fastforge rpm packaging
+    runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
       - name: Checkout
@@ -93,6 +94,7 @@ jobs:
         uses: subosito/flutter-action@v2.16.0
         with:
           channel: ${{ env.FLUTTER_CHANNEL }}
+          flutter-version: ${{ env.FLUTTER_VERSION }}
           architecture: x64
           cache: true
       
@@ -120,6 +122,9 @@ jobs:
       
       - name: Build and release
         run: fastforge release --name production
+        env:
+          # appimagetool cannot infer the architecture of the bundle on its own
+          ARCH: x86_64
       
       - name: "Publish Linux Release"
         env:
@@ -127,8 +132,8 @@ jobs:
         run: |
           REL_VER=$(grep "^version" pubspec.yaml | cut -d' ' -f2)
           for PKG in AppImage deb rpm; do
-            mv "dist/${REL_VER}/classipod-${REL_VER}-linux.${PKG}" "Classipod-Linux-${PKG}.${PKG}"
-            gh release upload ${{ inputs.version_number }} "Classipod-Linux-${PKG}.${PKG}" --clobber
+            mv "dist/${REL_VER}/retropod-${REL_VER}-linux.${PKG}" "RetroPod-Linux-${PKG}.${PKG}"
+            gh release upload ${{ inputs.version_number }} "RetroPod-Linux-${PKG}.${PKG}" --clobber
           done
 
   build_windows:
@@ -145,6 +150,7 @@ jobs:
         uses: subosito/flutter-action@v2
         with:
           channel: ${{ env.FLUTTER_CHANNEL }}
+          flutter-version: ${{ env.FLUTTER_VERSION }}
 
       - name: Generate Localizations
         run: flutter gen-l10n
@@ -154,7 +160,7 @@ jobs:
 
       - name: Install Inno Setup
         run: |
-          Invoke-WebRequest -Uri http://files.jrsoftware.org/is/6/innosetup-6.4.2.exe -OutFile build\installer.exe
+          Invoke-WebRequest -Uri https://github.com/jrsoftware/issrc/releases/download/is-6_7_4/innosetup-6.7.4.exe -OutFile build\installer.exe
           git clone https://github.com/DomGries/InnoDependencyInstaller.git build\inno-depend
           Start-Process -Wait -FilePath build\installer.exe -ArgumentList '/verysilent', '/allusers', '/dir=build\iscc'
 
@@ -165,7 +171,7 @@ jobs:
       - name: Upload Windows Release Artifact to GitHub Release
         shell: cmd
         run: |
-          gh release upload ${{ inputs.version_number }} "%GITHUB_WORKSPACE%\Classipod-Windows.exe
+          gh release upload ${{ inputs.version_number }} "%GITHUB_WORKSPACE%\RetroPod-Windows.exe" --clobber
         env:
           GH_TOKEN: ${{ github.token }}
 
@@ -189,7 +195,7 @@ jobs:
         uses: subosito/flutter-action@v2.16.0
         with:
           channel: ${{ env.FLUTTER_CHANNEL }}
-          flutter-version: '3.44.9'
+          flutter-version: ${{ env.FLUTTER_VERSION }}
           cache: true
 
       - name: Create google_service_account.json

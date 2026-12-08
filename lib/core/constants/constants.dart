@@ -12,6 +12,8 @@ class Constants {
   static const String defaultNotificationAlbumArtImageUrl =
       "'https://files.radio.co/humorous-skink/staging/default-artwork.png'";
 
+  static const String donationLinkUrl = "https://ko-fi.com/richardariza";
+
   // Click Wheel Sensitivity Constants
   static const double clickWheelVeryLowSensitivitySmallThreshold = 64;
   static const double clickWheelVeryLowSensitivityBigThreshold = 800;

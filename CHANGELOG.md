@@ -1,5 +1,7 @@
 [added Spotify App Remote playback control, playlists, Liked Songs, and offline list caching under Android spotify flavor](https://github.com/RchrdAriza/RetroPod)
 
+[1.14.1: re-added donate option in settings (Ko-fi), fixed null safety in track metadata, updated maintainer metadata, upgraded to Flutter 3.50.2, removed INTERNET permission from production builds](https://github.com/RchrdAriza/RetroPod/releases/tag/1.14.1)
+
 [prepared for F-Droid: reproducible builds, MIT license, free fonts](https://github.com/RchrdAriza/RetroPod/releases/tag/1.14.0)
 
 [replaced proprietary Helvetica font with Liberation Sans (SIL OFL) and documented asset licenses](https://github.com/RchrdAriza/RetroPod)

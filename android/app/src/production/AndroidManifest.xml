@@ -1,0 +1,9 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <!-- RetroPod is fully offline. The disable_battery_optimization plugin
+         declares INTERNET without needing it, so it is removed from
+         production builds (debug and profile builds keep it for tooling). -->
+    <uses-permission
+        android:name="android.permission.INTERNET"
+        tools:node="remove" />
+</manifest>

@@ -59,7 +59,7 @@ class AboutScreen extends ConsumerWidget {
                 ),
                 AboutListTile(
                   titleText: context.localization.versionAboutScreenTitle,
-                  valueText: "1.12.0",
+                  valueText: "1.14.1",
                 ),
                 AboutListTile(
                   titleText: context.localization.madeWithLoveTitle,
