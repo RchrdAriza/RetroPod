@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:retropod/core/models/music_metadata.dart';
 import 'package:retropod/core/models/spotify_models.dart';
+import 'package:retropod/core/providers/shared_preferences_with_cache_provider.dart';
 import 'package:retropod/core/providers/spotify_library_providers.dart';
 import 'package:retropod/core/providers/spotify_providers.dart';
 import 'package:retropod/core/services/spotify_service.dart';
@@ -12,7 +13,11 @@ import 'package:retropod/features/spotify/screens/spotify_menu_screen.dart';
 import 'package:retropod/features/spotify/screens/spotify_now_playing_screen.dart';
 import 'package:retropod/features/spotify/screens/spotify_playlist_tracks_screen.dart';
 import 'package:retropod/features/spotify/screens/spotify_playlists_screen.dart';
+import 'package:retropod/features/tutorial/controller/tutorial_controller.dart';
+import 'package:retropod/features/tutorial/models/tutorial_model.dart';
 import 'package:retropod/l10n/generated/app_localizations.dart';
+import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
+import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -155,11 +160,22 @@ void main() {
     });
 
     testWidgets('MainMenuScreen hides Spotify unless enabled', (tester) async {
+      SharedPreferencesAsyncPlatform.instance =
+          InMemorySharedPreferencesAsync.empty();
+      final container = ProviderContainer(
+        overrides: [
+          spotifyEnabledProvider.overrideWithValue(false),
+          tutorialControllerProvider.overrideWith(
+            _NoOpTutorialController.new,
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+      await container.read(sharedPreferencesWithCacheProvider.future);
+
       await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            spotifyEnabledProvider.overrideWithValue(false),
-          ],
+        UncontrolledProviderScope(
+          container: container,
           child: const CupertinoApp(
             localizationsDelegates: AppLocalizations.localizationsDelegates,
             supportedLocales: AppLocalizations.supportedLocales,
@@ -168,7 +184,7 @@ void main() {
           ),
         ),
       );
-      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
       expect(find.text('Spotify'), findsNothing);
     });
   });
@@ -352,4 +368,18 @@ class _FakeSpotifyOfflineMarkedIdsNotifier
   Set<String> build() {
     return initialIds;
   }
+}
+
+class _NoOpTutorialController extends TutorialControllerNotifier {
+  @override
+  TutorialModel build() {
+    return TutorialModel(
+      isMenuFirstTime: false,
+      isNowPlayingFirstTime: false,
+      isInputTextBarFirstTime: false,
+    );
+  }
+
+  @override
+  void playMenuTutorial() {}
 }
