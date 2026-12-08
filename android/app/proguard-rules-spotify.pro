@@ -12,3 +12,5 @@
 
 -dontwarn com.fasterxml.jackson.**
 -dontwarn com.spotify.protocol.mappers.jackson.**
+-dontwarn com.spotify.base.annotations.**
+-dontwarn javax.annotation.**
