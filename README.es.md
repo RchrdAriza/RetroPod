@@ -127,7 +127,6 @@ RetroPod importa cada formato cuando puede leer sus metadatos y existe un motor 
 | [**path_provider**](https://pub.dev/packages/path_provider)                                   | Acceso a rutas y directorios de la aplicación                                        |
 | [**permission_handler**](https://pub.dev/packages/permission_handler)                         | Solicitud y verificación de permisos de almacenamiento y audio                       |
 | [**shared_preferences**](https://pub.dev/packages/shared_preferences)                         | Guardado de ajustes del usuario y caché offline de listas de Spotify                 |
-| [**spotify_sdk**](https://pub.dev/packages/spotify_sdk)                                       | Control remoto de la app oficial de Spotify mediante Spotify App Remote              |
 | [**tutorial_coach_mark**](https://pub.dev/packages/tutorial_coach_mark)                       | Guía interactiva inicial para nuevos usuarios                                        |
 | [**universal_html**](https://pub.dev/packages/universal_html)                                 | Modo pantalla completa en la versión web                                             |
 | [**url_launcher**](https://pub.dev/packages/url_launcher)                                     | Apertura de enlaces externos                                                         |
@@ -142,15 +141,18 @@ RetroPod importa cada formato cuando puede leer sus metadatos y existe un motor 
 
 ### Configuración de Spotify App Remote
 
-Para conectar RetroPod con la aplicación móvil de Spotify en compilaciones de desarrollo o lanzamiento:
+La integración con Spotify está aislada dentro del flavor Android `spotify` para
+que el flavor `production` (utilizado por F-Droid) se mantenga completamente
+libre de SDKs propietarios y del permiso `INTERNET`. Para compilar con soporte
+de Spotify:
 
 1. Crea una aplicación en el [Spotify Developer Dashboard](https://developer.spotify.com/dashboard).
 2. Registra el paquete Android `com.rchrdariza.retropod`, la huella SHA-1 del certificado de firma de tu APK y el enlace de retorno (*Redirect URI*) `retropod://spotify-callback`.
 3. Marca tanto **Android** como **Web API** en las opciones de la aplicación.
-4. Pasa tu *Client ID* al momento de compilar:
+4. Pasa tu *Client ID* al compilar el flavor `spotify`:
 
 ```bash
-flutter build apk --release --flavor=production --target=lib/main.dart \
+flutter build apk --release --flavor=spotify --target=lib/main.dart \
   --dart-define=SPOTIFY_CLIENT_ID=tu_spotify_client_id
 ```
 

@@ -1,17 +1,16 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:retropod/core/models/music_metadata.dart';
+import 'package:retropod/core/models/spotify_models.dart';
 import 'package:retropod/core/providers/playback_source_provider.dart';
 import 'package:retropod/core/providers/shared_preferences_with_cache_provider.dart';
 import 'package:retropod/core/services/spotify_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:spotify_sdk/spotify_sdk.dart';
 
-const String defaultSpotifyClientId = String.fromEnvironment(
-  'SPOTIFY_CLIENT_ID',
-  defaultValue: 'retropod-spotify-client',
-);
+const String defaultSpotifyClientId = String.fromEnvironment('SPOTIFY_CLIENT_ID');
 
 const String defaultSpotifyRedirectUri = String.fromEnvironment(
   'SPOTIFY_REDIRECT_URI',
@@ -21,6 +20,20 @@ const String defaultSpotifyRedirectUri = String.fromEnvironment(
 const String spotifyCachedPlaylistsKey = 'spotify_cached_playlists_v1';
 const String spotifyCachedTracksPrefix = 'spotify_cached_tracks_v1_';
 const String spotifyOfflineMarkedIdsKey = 'spotify_offline_marked_ids_v1';
+
+bool isSpotifyBuildEnabled() {
+  if (defaultSpotifyClientId.trim().isEmpty) {
+    return false;
+  }
+  if (!kIsWeb && (appFlavor == 'production' || appFlavor == 'dev')) {
+    return false;
+  }
+  return true;
+}
+
+final spotifyEnabledProvider = Provider<bool>((ref) {
+  return isSpotifyBuildEnabled();
+});
 
 enum SpotifyConnectionStatus {
   disconnected,
@@ -124,7 +137,7 @@ class SpotifyConnectionNotifier extends Notifier<SpotifyConnectionStatus> {
   }
 }
 
-final spotifyPlayerStateProvider = StreamProvider<PlayerState?>((ref) {
+final spotifyPlayerStateProvider = StreamProvider<SpotifyPlayerState?>((ref) {
   final spotifyService = ref.watch(spotifyServiceProvider);
   final connectionStatus = ref.watch(spotifyConnectionStateProvider);
 
@@ -143,14 +156,14 @@ final spotifyTrackMetadataProvider = Provider<MusicMetadata?>((ref) {
     return null;
   }
 
-  final String? rawArtistName = track.artist.name;
+  final String? rawArtistName = track.artistName;
   final String artistName = (rawArtistName != null && rawArtistName.isNotEmpty)
       ? rawArtistName
       : 'Unknown Artist';
-  final String? albumName = track.album.name;
+  final String? albumName = track.albumName;
 
   String? thumbnailPath;
-  final String rawImageUri = track.imageUri.raw;
+  final String rawImageUri = track.imageUriRaw ?? '';
   if (rawImageUri.isNotEmpty) {
     if (rawImageUri.startsWith('http://') ||
         rawImageUri.startsWith('https://')) {

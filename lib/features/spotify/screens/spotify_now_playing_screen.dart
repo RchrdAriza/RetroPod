@@ -7,6 +7,7 @@ import 'package:just_audio/just_audio.dart' show LoopMode;
 import 'package:retropod/core/extensions/build_context_extensions.dart';
 import 'package:retropod/core/extensions/go_router_extensions.dart';
 import 'package:retropod/core/models/music_metadata.dart';
+import 'package:retropod/core/models/spotify_models.dart';
 import 'package:retropod/core/navigation/routes.dart';
 import 'package:retropod/core/providers/spotify_providers.dart';
 import 'package:retropod/core/widgets/empty_state_widget.dart';
@@ -16,7 +17,6 @@ import 'package:retropod/features/now_playing/models/now_playing_model.dart';
 import 'package:retropod/features/now_playing/widgets/now_playing_widget.dart';
 import 'package:retropod/features/now_playing/widgets/seek_bar.dart';
 import 'package:retropod/features/status_bar/widgets/status_bar.dart';
-import 'package:spotify_sdk/spotify_sdk.dart' show PlayerState;
 
 class SpotifyNowPlayingScreen extends ConsumerStatefulWidget {
   const SpotifyNowPlayingScreen({super.key});
@@ -51,7 +51,7 @@ class _SpotifyNowPlayingScreenState
     super.dispose();
   }
 
-  void _syncPosition(PlayerState? playerState) {
+  void _syncPosition(SpotifyPlayerState? playerState) {
     if (playerState == null) {
       _positionTicker?.cancel();
       _positionTicker = null;
@@ -119,12 +119,12 @@ class _SpotifyNowPlayingScreenState
       deviceButtonsServiceProvider,
       (prev, next) => unawaited(_deviceControlHandler(prev, next)),
     );
-    ref.listen<AsyncValue<PlayerState?>>(
+    ref.listen<AsyncValue<SpotifyPlayerState?>>(
       spotifyPlayerStateProvider,
       (prev, next) => _syncPosition(next.asData?.value),
     );
 
-    final PlayerState? playerState = ref
+    final SpotifyPlayerState? playerState = ref
         .watch(spotifyPlayerStateProvider)
         .asData
         ?.value;
@@ -135,11 +135,9 @@ class _SpotifyNowPlayingScreenState
         child: Column(
           children: [
             StatusBar(title: Routes.spotifyNowPlaying.title(context)),
-            const Expanded(
+            Expanded(
               child: EmptyStateWidget(
-                emptyDescription:
-                    'No active track found. Start playing music in '
-                    'Spotify to take control.',
+                emptyDescription: context.localization.spotifyNoActiveTrack,
               ),
             ),
           ],
@@ -179,7 +177,7 @@ class _SpotifyNowPlayingScreenState
       nowPlayingType: NowPlayingType.songs,
       currentMetadata: metadata,
       metadataList: [metadata],
-      isShuffleEnabled: playerState?.playbackOptions.isShuffling ?? false,
+      isShuffleEnabled: playerState?.isShuffling ?? false,
       loopMode: LoopMode.off,
     );
 

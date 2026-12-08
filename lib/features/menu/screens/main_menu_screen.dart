@@ -9,6 +9,7 @@ import 'package:go_router/go_router.dart';
 import 'package:retropod/core/extensions/build_context_extensions.dart';
 import 'package:retropod/core/navigation/routes.dart';
 import 'package:retropod/core/providers/playback_source_provider.dart';
+import 'package:retropod/core/providers/spotify_providers.dart';
 import 'package:retropod/core/services/audio_player_service.dart';
 import 'package:retropod/core/widgets/display_list_tile.dart';
 import 'package:retropod/features/custom_screen_elements/custom_screen.dart';
@@ -32,7 +33,7 @@ enum _MainMenuDisplayItems {
       case music:
         return context.localization.musicMenuScreenTitle;
       case spotify:
-        return 'Spotify';
+        return context.localization.spotifyMenuTitle;
       case extras:
         return context.localization.extrasMenuTitle;
       case media:
@@ -64,7 +65,15 @@ class _MainMenuScreenState extends ConsumerState<MainMenuScreen>
   String get routeName => Routes.menu.name;
 
   @override
-  List<_MainMenuDisplayItems> get displayItems => _MainMenuDisplayItems.values;
+  List<_MainMenuDisplayItems> get displayItems {
+    final bool spotifyEnabled = ref.read(spotifyEnabledProvider);
+    if (spotifyEnabled) {
+      return _MainMenuDisplayItems.values;
+    }
+    return _MainMenuDisplayItems.values
+        .where((_MainMenuDisplayItems item) => item != _MainMenuDisplayItems.spotify)
+        .toList(growable: false);
+  }
 
   @override
   void onMenuButtonPressed() {
@@ -72,8 +81,13 @@ class _MainMenuScreenState extends ConsumerState<MainMenuScreen>
   }
 
   @override
-  Future<void> onSelectPressed() =>
-      _navigateToScreen(_MainMenuDisplayItems.values[selectedDisplayItem]);
+  Future<void> onSelectPressed() {
+    final List<_MainMenuDisplayItems> items = displayItems;
+    if (items.isEmpty || selectedDisplayItem >= items.length) {
+      return Future<void>.value();
+    }
+    return _navigateToScreen(items[selectedDisplayItem]);
+  }
 
   Future<void> _navigateToScreen(_MainMenuDisplayItems menuItem) async {
     setState(() => selectedDisplayItem = displayItems.indexOf(menuItem));
@@ -173,6 +187,13 @@ class _MainMenuScreenState extends ConsumerState<MainMenuScreen>
 
   @override
   Widget build(BuildContext context) {
+    final bool spotifyEnabled = ref.watch(spotifyEnabledProvider);
+    final List<_MainMenuDisplayItems> items = spotifyEnabled
+        ? _MainMenuDisplayItems.values
+        : displayItems;
+    if (selectedDisplayItem >= items.length && items.isNotEmpty) {
+      selectedDisplayItem = items.length - 1;
+    }
     unawaited(_changeSplitScreenType());
     if (!ref.read(splitScreenViewControllerProvider).isScreenVisible) {
       unawaited(ref.read(splitScreenViewControllerProvider).openSplitView());
@@ -187,17 +208,17 @@ class _MainMenuScreenState extends ConsumerState<MainMenuScreen>
               controller: scrollController,
               child: ListView.builder(
                 controller: scrollController,
-                itemCount: displayItems.length,
+                itemCount: items.length,
                 prototypeItem: const DisplayListTile(
                   text: '',
                   isSelected: false,
                 ),
                 itemBuilder: (context, index) {
                   return DisplayListTile(
-                    key: ValueKey(displayItems[index]),
-                    text: displayItems[index].title(context),
+                    key: ValueKey(items[index]),
+                    text: items[index].title(context),
                     isSelected: selectedDisplayItem == index,
-                    onTap: () async => _navigateToScreen(displayItems[index]),
+                    onTap: () async => _navigateToScreen(items[index]),
                   );
                 },
               ),

@@ -24,9 +24,9 @@ enum _SpotifyMenuDisplayItems {
       case playlists:
         return context.localization.playlistsScreenTitle;
       case connect:
-        return 'Connect to Spotify';
+        return context.localization.spotifyConnect;
       case disconnect:
-        return 'Disconnect';
+        return context.localization.spotifyDisconnect;
     }
   }
 }
@@ -68,14 +68,11 @@ class _SpotifyMenuScreenState extends ConsumerState<SpotifyMenuScreen>
               showCupertinoDialog<void>(
                 context: context,
                 builder: (ctx) => CupertinoAlertDialog(
-                  title: const Text('Platform Notice'),
-                  content: const Text(
-                    'Spotify App Remote connects directly to the Spotify '
-                    'mobile app on Android and iOS.',
-                  ),
+                  title: Text(ctx.localization.spotifyPlatformNoticeTitle),
+                  content: Text(ctx.localization.spotifyPlatformNoticeMessage),
                   actions: [
                     CupertinoDialogAction(
-                      child: const Text('OK'),
+                      child: Text(ctx.localization.buttonConfirmText),
                       onPressed: () => Navigator.of(ctx).pop(),
                     ),
                   ],
@@ -98,16 +95,34 @@ class _SpotifyMenuScreenState extends ConsumerState<SpotifyMenuScreen>
     }
   }
 
-  String _statusText(SpotifyConnectionStatus status) {
+  String _statusText(BuildContext context, SpotifyConnectionStatus status) {
     switch (status) {
       case SpotifyConnectionStatus.connected:
-        return 'Connected';
+        return context.localization.spotifyStatusConnected;
       case SpotifyConnectionStatus.connecting:
-        return 'Connecting...';
+        return context.localization.spotifyStatusConnecting;
       case SpotifyConnectionStatus.error:
-        return 'Error Connecting';
+        return context.localization.spotifyStatusError;
       case SpotifyConnectionStatus.disconnected:
-        return 'Disconnected';
+        return context.localization.spotifyStatusDisconnected;
+    }
+  }
+
+  String? _resolveErrorMessage(BuildContext context, SpotifyService service) {
+    switch (service.lastErrorCode) {
+      case SpotifyServiceErrorCode.unsupportedPlatform:
+        return context.localization.spotifyPlatformNoticeMessage;
+      case SpotifyServiceErrorCode.missingClientId:
+        return context.localization.spotifyMissingClientId;
+      case SpotifyServiceErrorCode.connectionTimedOut:
+        return context.localization.spotifyConnectionTimedOut;
+      case SpotifyServiceErrorCode.connectionFailed:
+        return service.lastErrorMessage ??
+            context.localization.spotifyConnectionFailedMessage;
+      case SpotifyServiceErrorCode.platformError:
+        return service.lastErrorMessage;
+      case null:
+        return service.lastErrorMessage;
     }
   }
 
@@ -116,7 +131,8 @@ class _SpotifyMenuScreenState extends ConsumerState<SpotifyMenuScreen>
     final SpotifyConnectionStatus connectionStatus = ref.watch(
       spotifyConnectionStateProvider,
     );
-    final String? lastError = ref.read(spotifyServiceProvider).lastErrorMessage;
+    final SpotifyService service = ref.read(spotifyServiceProvider);
+    final String? lastError = _resolveErrorMessage(context, service);
 
     return CupertinoPageScaffold(
       child: Column(
@@ -137,7 +153,9 @@ class _SpotifyMenuScreenState extends ConsumerState<SpotifyMenuScreen>
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Status: ${_statusText(connectionStatus)}',
+                  context.localization.spotifyStatusLabel(
+                    _statusText(context, connectionStatus),
+                  ),
                   style: const TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w600,

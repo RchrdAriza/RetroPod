@@ -6,6 +6,7 @@ import 'package:retropod/core/extensions/build_context_extensions.dart';
 import 'package:retropod/core/models/music_metadata.dart';
 import 'package:retropod/core/models/spotify_models.dart';
 import 'package:retropod/core/navigation/page_not_found_screen.dart';
+import 'package:retropod/core/providers/spotify_providers.dart';
 import 'package:retropod/features/app_startup/screens/splash_screen.dart';
 import 'package:retropod/features/custom_screen_elements/custom_scroll_behavior.dart';
 import 'package:retropod/features/custom_screen_elements/options_modal_page.dart';
@@ -191,7 +192,7 @@ enum Routes {
       case videoPlayer:
         return context.localization.videosMenuTitle;
       case spotifyMenu:
-        return 'Spotify';
+        return context.localization.spotifyMenuTitle;
       case spotifyNowPlaying:
         return context.localization.nowPlayingScreenTitle;
       case spotifyPlaylists:
@@ -750,7 +751,8 @@ final routerProvider = Provider(
                 ],
               ),
               // Spotify
-              GoRoute(
+              if (ref.watch(spotifyEnabledProvider))
+                GoRoute(
                 path: Routes.spotifyMenu.toString(),
                 name: Routes.spotifyMenu.name,
                 parentNavigatorKey: menuNavigatorKey,

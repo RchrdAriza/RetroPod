@@ -49,6 +49,12 @@ void main() {
       container.dispose();
     });
 
+    test('defaultSpotifyClientId is empty and Spotify is hidden by default', () {
+      expect(defaultSpotifyClientId, isEmpty);
+      expect(isSpotifyBuildEnabled(), isFalse);
+      expect(container.read(spotifyEnabledProvider), isFalse);
+    });
+
     test('initial playback source is local', () {
       final source = container.read(playbackSourceProvider);
       expect(source, PlaybackSource.local);

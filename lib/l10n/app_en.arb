@@ -657,6 +657,131 @@
         "type": "int"
       }
     }
+  },
+  "spotifyMenuTitle": "Spotify",
+  "@spotifyMenuTitle": {
+    "description": "Menu title for Spotify integration"
+  },
+  "spotifyLikedSongs": "Liked Songs",
+  "@spotifyLikedSongs": {
+    "description": "Title for the user's Liked Songs list in Spotify"
+  },
+  "spotifyConnect": "Connect to Spotify",
+  "@spotifyConnect": {
+    "description": "Button to connect RetroPod to the Spotify app"
+  },
+  "spotifyDisconnect": "Disconnect",
+  "@spotifyDisconnect": {
+    "description": "Button to disconnect RetroPod from Spotify"
+  },
+  "spotifyStatusLabel": "Status: {status}",
+  "@spotifyStatusLabel": {
+    "description": "Prefix label showing Spotify connection status",
+    "placeholders": {
+      "status": {
+        "type": "String"
+      }
+    }
+  },
+  "spotifyStatusConnected": "Connected",
+  "@spotifyStatusConnected": {
+    "description": "Spotify connection status when connected"
+  },
+  "spotifyStatusConnecting": "Connecting...",
+  "@spotifyStatusConnecting": {
+    "description": "Spotify connection status while connecting"
+  },
+  "spotifyStatusError": "Error Connecting",
+  "@spotifyStatusError": {
+    "description": "Spotify connection status when connection fails"
+  },
+  "spotifyStatusDisconnected": "Disconnected",
+  "@spotifyStatusDisconnected": {
+    "description": "Spotify connection status when disconnected"
+  },
+  "spotifyPlatformNoticeTitle": "Platform Notice",
+  "@spotifyPlatformNoticeTitle": {
+    "description": "Dialog title when Spotify integration is not supported on current build"
+  },
+  "spotifyPlatformNoticeMessage": "Spotify App Remote is only available in the Android Spotify build flavor.",
+  "@spotifyPlatformNoticeMessage": {
+    "description": "Dialog message explaining Spotify build availability"
+  },
+  "spotifyConnectionFailedTitle": "Spotify Connection Failed",
+  "@spotifyConnectionFailedTitle": {
+    "description": "Dialog title when connecting to Spotify fails"
+  },
+  "spotifyConnectionFailedMessage": "Unable to connect to the Spotify app.",
+  "@spotifyConnectionFailedMessage": {
+    "description": "Default error message when Spotify connection fails"
+  },
+  "spotifyConnectionTimedOut": "Connection timed out. Allow background popups for Spotify.",
+  "@spotifyConnectionTimedOut": {
+    "description": "Error message shown when Spotify App Remote connection times out"
+  },
+  "spotifyMissingClientId": "Missing Spotify Client ID.",
+  "@spotifyMissingClientId": {
+    "description": "Error message shown when no Spotify Client ID was compiled in"
+  },
+  "spotifyPlaybackFailedTitle": "Playback Failed",
+  "@spotifyPlaybackFailedTitle": {
+    "description": "Dialog title when Spotify playback fails to start"
+  },
+  "spotifyPlaybackFailedMessage": "Unable to start playback in Spotify.",
+  "@spotifyPlaybackFailedMessage": {
+    "description": "Default error message when Spotify playback fails"
+  },
+  "spotifyNoActiveTrack": "No active track found. Start playing music in Spotify to take control.",
+  "@spotifyNoActiveTrack": {
+    "description": "Empty state shown when no track is playing in Spotify"
+  },
+  "spotifyOnlineSource": "Online",
+  "@spotifyOnlineSource": {
+    "description": "Status label indicating playlists were fetched online"
+  },
+  "spotifyOfflineCacheSource": "Offline Cache",
+  "@spotifyOfflineCacheSource": {
+    "description": "Status label indicating lists are served from local offline cache"
+  },
+  "spotifyFilterAll": "[All]",
+  "@spotifyFilterAll": {
+    "description": "Filter chip label showing all Spotify playlists"
+  },
+  "spotifyFilterMarkedOnly": "[Marked Only]",
+  "@spotifyFilterMarkedOnly": {
+    "description": "Filter chip label showing only playlists marked for offline use"
+  },
+  "spotifyRefresh": "Refresh",
+  "@spotifyRefresh": {
+    "description": "Action label to refresh Spotify playlists"
+  },
+  "spotifyOfflineBadge": "[Offline]",
+  "@spotifyOfflineBadge": {
+    "description": "Prefix tag shown on playlists marked by the user for offline playback"
+  },
+  "spotifyMarkOfflineHint": "Long-press any playlist to mark it for offline.",
+  "@spotifyMarkOfflineHint": {
+    "description": "Empty state hint explaining how to mark playlists for offline filtering"
+  },
+  "spotifyNoPlaylistsFound": "No Spotify playlists found.",
+  "@spotifyNoPlaylistsFound": {
+    "description": "Empty state shown when no Spotify playlists are available"
+  },
+  "spotifyConnectWithInternetHint": "Connect to Spotify with internet once to load playlists.",
+  "@spotifyConnectWithInternetHint": {
+    "description": "Empty state shown when no cached playlists exist and Spotify is offline"
+  },
+  "spotifyNoCachedTracksHint": "No cached tracks yet. Connect with internet to load songs.",
+  "@spotifyNoCachedTracksHint": {
+    "description": "Empty state shown when no cached tracks exist for a playlist offline"
+  },
+  "spotifyNoPlaylistTracksFound": "No tracks found in playlist.",
+  "@spotifyNoPlaylistTracksFound": {
+    "description": "Empty state shown when a Spotify playlist has zero tracks"
+  },
+  "spotifyUntitledPlaylist": "Untitled Playlist",
+  "@spotifyUntitledPlaylist": {
+    "description": "Fallback title when a Spotify playlist has no name"
   }
 }
 

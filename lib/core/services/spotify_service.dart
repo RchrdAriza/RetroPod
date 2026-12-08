@@ -3,7 +3,15 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
-import 'package:spotify_sdk/spotify_sdk.dart';
+import 'package:retropod/core/models/spotify_models.dart';
+
+enum SpotifyServiceErrorCode {
+  unsupportedPlatform,
+  missingClientId,
+  connectionFailed,
+  connectionTimedOut,
+  platformError,
+}
 
 class SpotifyService {
   static const String defaultScopes =
@@ -15,23 +23,44 @@ class SpotifyService {
       'playlist-read-collaborative,'
       'user-library-read';
 
+  static const MethodChannel _channel = MethodChannel('retropod/spotify');
+  static const EventChannel _playerStateChannel = EventChannel(
+    'retropod/spotify/player_state',
+  );
+  static const EventChannel _connectionStatusChannel = EventChannel(
+    'retropod/spotify/connection_status',
+  );
+
   SpotifyService();
 
   bool _isConnected = false;
+  SpotifyServiceErrorCode? _lastErrorCode;
   String? _lastErrorMessage;
   String? _accessToken;
   Completer<bool>? _connectInFlight;
-  StreamSubscription<ConnectionStatus>? _connectionSubscription;
+  StreamSubscription<dynamic>? _connectionSubscription;
   final StreamController<bool> _connectionChangesController =
       StreamController<bool>.broadcast();
 
   bool get isConnected => _isConnected;
+
+  SpotifyServiceErrorCode? get lastErrorCode => _lastErrorCode;
 
   String? get lastErrorMessage => _lastErrorMessage;
 
   String? get accessToken => _accessToken;
 
   Stream<bool> get onConnectionChanged => _connectionChangesController.stream;
+
+  bool get isSupportedPlatform {
+    if (kIsWeb || !Platform.isAndroid) {
+      return false;
+    }
+    if (appFlavor == 'production' || appFlavor == 'dev') {
+      return false;
+    }
+    return true;
+  }
 
   Future<void> dispose() async {
     await _connectionSubscription?.cancel();
@@ -44,32 +73,31 @@ class SpotifyService {
       return;
     }
     try {
-      _connectionSubscription = SpotifySdk.subscribeConnectionStatus().listen(
-        (ConnectionStatus status) {
-          if (_isConnected != status.connected) {
-            _isConnected = status.connected;
-            if (!status.connected) {
-              _lastErrorMessage = 'Spotify connection was closed.';
-            }
-            if (!_connectionChangesController.isClosed) {
-              _connectionChangesController.add(status.connected);
-            }
-          }
-        },
-        onError: (Object error) {
-          debugPrint('Spotify connection status stream error: $error');
-        },
-      );
+      _connectionSubscription = _connectionStatusChannel
+          .receiveBroadcastStream()
+          .listen(
+            (dynamic event) {
+              if (event is Map<Object?, Object?>) {
+                final bool connected = (event['connected'] as bool?) ?? false;
+                if (_isConnected != connected) {
+                  _isConnected = connected;
+                  if (!connected) {
+                    _lastErrorMessage = event['errorMessage'] as String?;
+                    _lastErrorCode = SpotifyServiceErrorCode.connectionFailed;
+                  }
+                  if (!_connectionChangesController.isClosed) {
+                    _connectionChangesController.add(connected);
+                  }
+                }
+              }
+            },
+            onError: (Object error) {
+              debugPrint('Spotify connection status stream error: $error');
+            },
+          );
     } catch (e) {
       debugPrint('Error subscribing to Spotify connection status: $e');
     }
-  }
-
-  bool get isSupportedPlatform {
-    if (kIsWeb) {
-      return false;
-    }
-    return Platform.isAndroid || Platform.isIOS;
   }
 
   Future<String?> ensureAccessToken({
@@ -84,17 +112,20 @@ class SpotifyService {
       return _accessToken;
     }
     try {
-      final String token = await SpotifySdk.getAccessToken(
-        clientId: clientId,
-        redirectUrl: redirectUri,
-        scope: defaultScopes,
-      ).timeout(const Duration(seconds: 45));
-      if (token.isNotEmpty) {
+      final String? token = await _channel
+          .invokeMethod<String>('getAccessToken', {
+            'clientId': clientId,
+            'redirectUrl': redirectUri,
+            'scope': defaultScopes,
+          })
+          .timeout(const Duration(seconds: 45));
+      if (token != null && token.isNotEmpty) {
         _accessToken = token;
         return token;
       }
       return null;
     } catch (e) {
+      _lastErrorCode = SpotifyServiceErrorCode.platformError;
       _lastErrorMessage = e.toString();
       debugPrint('Error getting Spotify access token: $e');
       return null;
@@ -138,71 +169,76 @@ class SpotifyService {
     required String clientId,
     required String redirectUri,
   }) async {
+    _lastErrorCode = null;
     _lastErrorMessage = null;
     if (!isSupportedPlatform) {
-      _lastErrorMessage =
-          'Spotify App Remote is not supported on this platform.';
-      debugPrint(_lastErrorMessage);
+      _lastErrorCode = SpotifyServiceErrorCode.unsupportedPlatform;
       return false;
     }
 
     if (clientId.trim().isEmpty) {
-      _lastErrorMessage = 'Missing Spotify Client ID.';
-      debugPrint(_lastErrorMessage);
+      _lastErrorCode = SpotifyServiceErrorCode.missingClientId;
       return false;
     }
 
     try {
       bool connected;
       try {
-        connected = await SpotifySdk.connectToSpotifyRemote(
-          clientId: clientId,
-          redirectUrl: redirectUri,
-        ).timeout(const Duration(seconds: 6));
+        connected =
+            (await _channel
+                .invokeMethod<bool>('connect', {
+                  'clientId': clientId,
+                  'redirectUrl': redirectUri,
+                })
+                .timeout(const Duration(seconds: 6))) ??
+            false;
       } on TimeoutException {
         // Android 14+ / HyperOS may block Spotify background consent popups.
         // Launch foreground authorization via Activity, then reconnect.
-        final String token = await SpotifySdk.getAccessToken(
-          clientId: clientId,
-          redirectUrl: redirectUri,
-          scope: defaultScopes,
-        ).timeout(const Duration(seconds: 45));
-        if (token.isNotEmpty) {
+        final String? token = await _channel
+            .invokeMethod<String>('getAccessToken', {
+              'clientId': clientId,
+              'redirectUrl': redirectUri,
+              'scope': defaultScopes,
+            })
+            .timeout(const Duration(seconds: 45));
+        if (token != null && token.isNotEmpty) {
           _accessToken = token;
         }
-        connected = await SpotifySdk.connectToSpotifyRemote(
-          clientId: clientId,
-          redirectUrl: redirectUri,
-          accessToken: token,
-        ).timeout(const Duration(seconds: 15));
+        connected =
+            (await _channel
+                .invokeMethod<bool>('connect', {
+                  'clientId': clientId,
+                  'redirectUrl': redirectUri,
+                })
+                .timeout(const Duration(seconds: 15))) ??
+            false;
       }
       _isConnected = connected;
       if (connected) {
         _ensureConnectionListener();
       } else {
-        _lastErrorMessage = 'Spotify connection was not established.';
+        _lastErrorCode = SpotifyServiceErrorCode.connectionFailed;
       }
       return connected;
     } on TimeoutException {
-      _lastErrorMessage =
-          'Connection timed out. Allow background popups for Spotify.';
-      debugPrint(_lastErrorMessage);
+      _lastErrorCode = SpotifyServiceErrorCode.connectionTimedOut;
       _isConnected = false;
       return false;
     } on PlatformException catch (e) {
+      _lastErrorCode = SpotifyServiceErrorCode.platformError;
       _lastErrorMessage = e.message ?? e.code;
-      debugPrint(
-        'SpotifySdk.connectToSpotifyRemote PlatformException: '
-        '$_lastErrorMessage',
-      );
+      debugPrint('Spotify MethodChannel PlatformException: $_lastErrorMessage');
       _isConnected = false;
       return false;
     } on MissingPluginException catch (e) {
-      _lastErrorMessage = e.message ?? 'Missing Spotify plugin.';
-      debugPrint('SpotifySdk MissingPluginException: $_lastErrorMessage');
+      _lastErrorCode = SpotifyServiceErrorCode.unsupportedPlatform;
+      _lastErrorMessage = e.message;
+      debugPrint('Spotify MissingPluginException: $_lastErrorMessage');
       _isConnected = false;
       return false;
     } catch (e) {
+      _lastErrorCode = SpotifyServiceErrorCode.platformError;
       _lastErrorMessage = e.toString();
       debugPrint('Unexpected error connecting to Spotify App Remote: $e');
       _isConnected = false;
@@ -220,7 +256,7 @@ class SpotifyService {
     }
 
     try {
-      await SpotifySdk.disconnect();
+      await _channel.invokeMethod<bool>('disconnect');
       _isConnected = false;
       return true;
     } catch (e) {
@@ -230,12 +266,17 @@ class SpotifyService {
     }
   }
 
-  Stream<PlayerState>? get playerStateStream {
+  Stream<SpotifyPlayerState?>? get playerStateStream {
     if (!isSupportedPlatform) {
       return null;
     }
     try {
-      return SpotifySdk.subscribePlayerState();
+      return _playerStateChannel.receiveBroadcastStream().map((dynamic event) {
+        if (event is Map<Object?, Object?>) {
+          return SpotifyPlayerState.fromChannelMap(event);
+        }
+        return null;
+      });
     } catch (e) {
       debugPrint('Error subscribing to Spotify player state: $e');
       return null;
@@ -259,49 +300,51 @@ class SpotifyService {
   Future<void> resume() {
     return _runConnectedCommand(
       'resuming Spotify playback',
-      SpotifySdk.resume,
+      () => _channel.invokeMethod<void>('resume'),
     );
   }
 
   Future<void> pause() {
     return _runConnectedCommand(
       'pausing Spotify playback',
-      SpotifySdk.pause,
+      () => _channel.invokeMethod<void>('pause'),
     );
   }
 
   Future<void> skipNext() {
     return _runConnectedCommand(
       'skipping to next Spotify track',
-      SpotifySdk.skipNext,
+      () => _channel.invokeMethod<void>('skipNext'),
     );
   }
 
   Future<void> skipPrevious() {
     return _runConnectedCommand(
       'skipping to previous Spotify track',
-      SpotifySdk.skipPrevious,
+      () => _channel.invokeMethod<void>('skipPrevious'),
     );
   }
 
   Future<void> seekTo({required int positionMs}) {
     return _runConnectedCommand(
       'seeking in Spotify track',
-      () => SpotifySdk.seekTo(positionedMilliseconds: positionMs),
+      () => _channel.invokeMethod<void>('seekTo', {'positionMs': positionMs}),
     );
   }
 
   Future<void> toggleShuffle() {
     return _runConnectedCommand(
       'toggling Spotify shuffle',
-      SpotifySdk.toggleShuffle,
+      () => _channel.invokeMethod<void>('toggleShuffle'),
     );
   }
 
   Future<void> setRepeatMode(SpotifyRepeatMode repeatMode) {
     return _runConnectedCommand(
       'setting Spotify repeat mode',
-      () => SpotifySdk.setRepeatMode(repeatMode: repeatMode),
+      () => _channel.invokeMethod<void>('setRepeatMode', {
+        'repeatMode': repeatMode.sdkValue,
+      }),
     );
   }
 
@@ -310,9 +353,10 @@ class SpotifyService {
       return false;
     }
     try {
-      await SpotifySdk.play(spotifyUri: spotifyUri);
+      await _channel.invokeMethod<void>('playUri', {'spotifyUri': spotifyUri});
       return true;
     } catch (e) {
+      _lastErrorCode = SpotifyServiceErrorCode.platformError;
       _lastErrorMessage = e.toString();
       debugPrint('Error playing Spotify URI: $e');
       return false;
@@ -329,10 +373,10 @@ class SpotifyService {
     }
     if (playlistUri.isNotEmpty) {
       try {
-        await SpotifySdk.skipToIndex(
-          spotifyUri: playlistUri,
-          trackIndex: trackIndex,
-        );
+        await _channel.invokeMethod<void>('skipToIndex', {
+          'spotifyUri': playlistUri,
+          'trackIndex': trackIndex,
+        });
         return true;
       } catch (e) {
         debugPrint('skipToIndex failed, falling back to playUri: $e');
@@ -341,15 +385,14 @@ class SpotifyService {
     return playUri(spotifyUri: fallbackTrackUri);
   }
 
-  Future<Uint8List?> getImage({required ImageUri imageUri}) async {
-    if (!isSupportedPlatform) {
+  Future<Uint8List?> getImage({required String imageUri}) async {
+    if (!isSupportedPlatform || !_isConnected || imageUri.isEmpty) {
       return null;
     }
     try {
-      return await SpotifySdk.getImage(
-        imageUri: imageUri,
-        dimension: ImageDimension.large,
-      );
+      return await _channel.invokeMethod<Uint8List>('getImage', {
+        'imageUri': imageUri,
+      });
     } catch (e) {
       debugPrint('Error getting Spotify album artwork: $e');
       return null;

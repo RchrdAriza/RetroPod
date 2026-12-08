@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:retropod/core/models/spotify_models.dart';
 import 'package:retropod/core/services/spotify_service.dart';
-import 'package:spotify_sdk/spotify_sdk.dart';
 
 void main() {
   group('SpotifyService', () {
@@ -38,20 +38,25 @@ void main() {
 
     test('getImage returns null when unsupported or disconnected', () async {
       final result = await spotifyService.getImage(
-        imageUri: ImageUri('spotify:image:sample'),
+        imageUri: 'spotify:image:sample',
       );
       expect(result, isNull);
     });
 
-    test('connect returns false on unsupported desktop test environment', ()
-        async {
-      final bool connected = await spotifyService.connect(
-        clientId: 'test-client-id',
-        redirectUri: 'retropod://callback',
-      );
-      expect(connected, isFalse);
-      expect(spotifyService.isConnected, isFalse);
-      expect(spotifyService.lastErrorMessage, isNotNull);
-    });
+    test(
+      'connect returns false with unsupportedPlatform error code in tests',
+      () async {
+        final bool connected = await spotifyService.connect(
+          clientId: 'test-client-id',
+          redirectUri: 'retropod://callback',
+        );
+        expect(connected, isFalse);
+        expect(spotifyService.isConnected, isFalse);
+        expect(
+          spotifyService.lastErrorCode,
+          SpotifyServiceErrorCode.unsupportedPlatform,
+        );
+      },
+    );
   });
 }

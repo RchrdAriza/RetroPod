@@ -6,6 +6,7 @@ import 'package:retropod/core/models/spotify_models.dart';
 import 'package:retropod/core/providers/spotify_library_providers.dart';
 import 'package:retropod/core/providers/spotify_providers.dart';
 import 'package:retropod/core/services/spotify_service.dart';
+import 'package:retropod/features/menu/screens/main_menu_screen.dart';
 import 'package:retropod/features/now_playing/widgets/seek_bar.dart';
 import 'package:retropod/features/spotify/screens/spotify_menu_screen.dart';
 import 'package:retropod/features/spotify/screens/spotify_now_playing_screen.dart';
@@ -19,6 +20,7 @@ void main() {
   Widget buildSpotifyMenuScreen({
     SpotifyConnectionStatus status = SpotifyConnectionStatus.disconnected,
     SpotifyService? spotifyService,
+    Locale locale = const Locale('en'),
   }) {
     return ProviderScope(
       overrides: [
@@ -28,11 +30,11 @@ void main() {
           () => _FakeSpotifyConnectionNotifier(status),
         ),
       ],
-      child: const CupertinoApp(
+      child: CupertinoApp(
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
-        locale: Locale('en'),
-        home: SpotifyMenuScreen(),
+        locale: locale,
+        home: const SpotifyMenuScreen(),
       ),
     );
   }
@@ -137,6 +139,37 @@ void main() {
 
       expect(find.text('Status: Error Connecting'), findsOneWidget);
       expect(find.text('CouldNotFindSpotifyApp'), findsOneWidget);
+    });
+
+    testWidgets('renders Spanish localization when locale is es', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        buildSpotifyMenuScreen(locale: const Locale('es')),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Estado: Desconectado'), findsOneWidget);
+      expect(find.text('Conectar a Spotify'), findsOneWidget);
+      expect(find.text('Desconectar'), findsOneWidget);
+    });
+
+    testWidgets('MainMenuScreen hides Spotify unless enabled', (tester) async {
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            spotifyEnabledProvider.overrideWithValue(false),
+          ],
+          child: const CupertinoApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            locale: Locale('en'),
+            home: MainMenuScreen(),
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(find.text('Spotify'), findsNothing);
     });
   });
 

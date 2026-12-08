@@ -93,7 +93,7 @@ If you like what you see, please star the repo.
 - Photo Viewer to browse photos stored on the device
 - Video Player to watch videos stored on the device
 - Ability to scan custom folders for photos and videos
-- Spotify App Remote control with playlists, Liked Songs, offline list caching, and mutual local playback preemption
+- Spotify App Remote control with playlists, Liked Songs, offline list caching, and mutual local playback preemption (isolated in the Android `spotify` build flavor)
 
 ### Supported audio formats
 
@@ -157,7 +157,6 @@ by platform:
 | [**path_provider**](https://pub.dev/packages/path_provider)                                   | To fetch app data directories                                                       |
 | [**permission_handler**](https://pub.dev/packages/permission_handler)                         | To check and request for file and audio access permissions                          |
 | [**shared_preferences**](https://pub.dev/packages/shared_preferences)                         | To store system settings                                                            |
-| [**spotify_sdk**](https://pub.dev/packages/spotify_sdk)                                       | To control Spotify playback via Spotify App Remote                                  |
 | [**tutorial_coach_mark**](https://pub.dev/packages/tutorial_coach_mark)                       | To provide app tutorial to the users                                                |
 | [**universal_html**](https://pub.dev/packages/universal_html)                                 | For Launching the app in full-screen mode on web versions                           |
 | [**url_launcher**](https://pub.dev/packages/url_launcher)                                     | For Launching the Donation Page Link                                                |
@@ -172,14 +171,16 @@ by platform:
 
 ### Spotify App Remote configuration
 
-To connect RetroPod to the Spotify mobile app in development or release builds,
+Spotify integration is isolated to the Android `spotify` Gradle flavor so the
+default `production` flavor remains free of proprietary Spotify SDK artifacts
+and `INTERNET` permissions (for F-Droid builds). To build with Spotify support,
 register an app in the Spotify Developer Dashboard with package name
 `com.rchrdariza.retropod`, your signing certificate SHA-1, and redirect URI
 `retropod://spotify-callback` (enable both `Android` and `Web API`), then pass
-your Client ID at build time:
+your Client ID when building the `spotify` flavor:
 
 ```bash
-flutter build apk --release --flavor=production --target=lib/main.dart \
+flutter build apk --release --flavor=spotify --target=lib/main.dart \
   --dart-define=SPOTIFY_CLIENT_ID=your_spotify_client_id
 ```
 

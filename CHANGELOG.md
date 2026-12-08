@@ -1,4 +1,4 @@
-[added Spotify App Remote playback control, playlists, Liked Songs, and offline list caching](https://github.com/RchrdAriza/RetroPod)
+[added Spotify App Remote playback control, playlists, Liked Songs, and offline list caching under Android spotify flavor](https://github.com/RchrdAriza/RetroPod)
 
 [prepared for F-Droid: reproducible builds, MIT license, free fonts](https://github.com/RchrdAriza/RetroPod/releases/tag/1.14.0)
 

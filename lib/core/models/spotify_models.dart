@@ -1,3 +1,71 @@
+enum SpotifyRepeatMode {
+  off(0),
+  track(1),
+  context(2);
+
+  final int sdkValue;
+
+  const SpotifyRepeatMode(this.sdkValue);
+}
+
+class SpotifyTrackInfo {
+  final String name;
+  final String uri;
+  final int duration;
+  final String? artistName;
+  final String? albumName;
+  final String? imageUriRaw;
+
+  const SpotifyTrackInfo({
+    required this.name,
+    required this.uri,
+    required this.duration,
+    this.artistName,
+    this.albumName,
+    this.imageUriRaw,
+  });
+
+  factory SpotifyTrackInfo.fromChannelMap(Map<Object?, Object?> map) {
+    return SpotifyTrackInfo(
+      name: (map['name'] as String?) ?? '',
+      uri: (map['uri'] as String?) ?? '',
+      duration: (map['duration'] as int?) ?? 0,
+      artistName: map['artistName'] as String?,
+      albumName: map['albumName'] as String?,
+      imageUriRaw: map['imageUriRaw'] as String?,
+    );
+  }
+}
+
+class SpotifyPlayerState {
+  final bool isPaused;
+  final int playbackPosition;
+  final bool isShuffling;
+  final int repeatMode;
+  final SpotifyTrackInfo? track;
+
+  const SpotifyPlayerState({
+    required this.isPaused,
+    required this.playbackPosition,
+    required this.isShuffling,
+    required this.repeatMode,
+    this.track,
+  });
+
+  factory SpotifyPlayerState.fromChannelMap(Map<Object?, Object?> map) {
+    final Object? rawTrack = map['track'];
+    return SpotifyPlayerState(
+      isPaused: (map['isPaused'] as bool?) ?? true,
+      playbackPosition: (map['playbackPosition'] as int?) ?? 0,
+      isShuffling: (map['isShuffling'] as bool?) ?? false,
+      repeatMode: (map['repeatMode'] as int?) ?? 0,
+      track: rawTrack is Map<Object?, Object?>
+          ? SpotifyTrackInfo.fromChannelMap(rawTrack)
+          : null,
+    );
+  }
+}
+
 class SpotifyPlaylist {
   static const String likedSongsId = '__liked_songs__';
 
@@ -45,7 +113,7 @@ class SpotifyPlaylist {
 
     return SpotifyPlaylist(
       id: (json['id'] as String?) ?? '',
-      name: (json['name'] as String?) ?? 'Untitled Playlist',
+      name: (json['name'] as String?) ?? '',
       uri: (json['uri'] as String?) ?? '',
       trackCount: count,
       imageUrl: imageUrl,
@@ -55,7 +123,7 @@ class SpotifyPlaylist {
   factory SpotifyPlaylist.fromJson(Map<String, dynamic> json) {
     return SpotifyPlaylist(
       id: (json['id'] as String?) ?? '',
-      name: (json['name'] as String?) ?? 'Untitled Playlist',
+      name: (json['name'] as String?) ?? '',
       uri: (json['uri'] as String?) ?? '',
       trackCount: (json['trackCount'] as int?) ?? 0,
       imageUrl: json['imageUrl'] as String?,
@@ -130,7 +198,7 @@ class SpotifyTrackItem {
               )
               .where((String name) => name.isNotEmpty)
               .join(', ')
-        : 'Unknown Artist';
+        : '';
 
     final Map<String, dynamic>? album =
         payload['album'] as Map<String, dynamic>?;
@@ -146,8 +214,8 @@ class SpotifyTrackItem {
 
     return SpotifyTrackItem(
       id: (payload['id'] as String?) ?? uri,
-      name: (payload['name'] as String?) ?? 'Unknown Track',
-      artistName: artistName.isEmpty ? 'Unknown Artist' : artistName,
+      name: (payload['name'] as String?) ?? '',
+      artistName: artistName,
       albumName: albumName,
       uri: uri,
       durationMs: (payload['duration_ms'] as int?) ?? 0,
@@ -159,8 +227,8 @@ class SpotifyTrackItem {
   factory SpotifyTrackItem.fromJson(Map<String, dynamic> json) {
     return SpotifyTrackItem(
       id: (json['id'] as String?) ?? '',
-      name: (json['name'] as String?) ?? 'Unknown Track',
-      artistName: (json['artistName'] as String?) ?? 'Unknown Artist',
+      name: (json['name'] as String?) ?? '',
+      artistName: (json['artistName'] as String?) ?? '',
       albumName: (json['albumName'] as String?) ?? '',
       uri: (json['uri'] as String?) ?? '',
       durationMs: (json['durationMs'] as int?) ?? 0,

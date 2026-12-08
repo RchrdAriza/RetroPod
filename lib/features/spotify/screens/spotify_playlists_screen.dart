@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:retropod/core/extensions/build_context_extensions.dart';
 import 'package:retropod/core/models/spotify_models.dart';
 import 'package:retropod/core/navigation/routes.dart';
 import 'package:retropod/core/providers/spotify_library_providers.dart';
@@ -72,6 +73,29 @@ class _SpotifyPlaylistsScreenState extends ConsumerState<SpotifyPlaylistsScreen>
     );
   }
 
+  String _emptyMessage(
+    BuildContext context,
+    SpotifyPlaylistListState state,
+  ) {
+    if (_onlyMarkedOffline) {
+      return context.localization.spotifyMarkOfflineHint;
+    }
+    if (state.emptyReason == SpotifyLibraryEmptyReason.connectWithInternet) {
+      return context.localization.spotifyConnectWithInternetHint;
+    }
+    return state.errorMessage ?? context.localization.spotifyNoPlaylistsFound;
+  }
+
+  String _playlistTitle(BuildContext context, SpotifyPlaylist playlist) {
+    if (playlist.isLikedSongs) {
+      return context.localization.spotifyLikedSongs;
+    }
+    if (playlist.name.isEmpty) {
+      return context.localization.spotifyUntitledPlaylist;
+    }
+    return playlist.name;
+  }
+
   @override
   Widget build(BuildContext context) {
     final AsyncValue<SpotifyPlaylistListState> playlistsAsync = ref.watch(
@@ -85,8 +109,8 @@ class _SpotifyPlaylistsScreenState extends ConsumerState<SpotifyPlaylistsScreen>
 
     final SpotifyPlaylistListState? data = playlistsAsync.asData?.value;
     final String sourceLabel = (data?.isFromCache ?? false)
-        ? 'Offline Cache'
-        : 'Online';
+        ? context.localization.spotifyOfflineCacheSource
+        : context.localization.spotifyOnlineSource;
 
     return CupertinoPageScaffold(
       child: Column(
@@ -123,7 +147,9 @@ class _SpotifyPlaylistsScreenState extends ConsumerState<SpotifyPlaylistsScreen>
                         });
                       },
                       child: Text(
-                        _onlyMarkedOffline ? '[Marked Only]' : '[All]',
+                        _onlyMarkedOffline
+                            ? context.localization.spotifyFilterMarkedOnly
+                            : context.localization.spotifyFilterAll,
                         style: const TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w600,
@@ -138,9 +164,9 @@ class _SpotifyPlaylistsScreenState extends ConsumerState<SpotifyPlaylistsScreen>
                           ref.read(spotifyPlaylistsProvider.notifier).refresh(),
                         );
                       },
-                      child: const Text(
-                        'Refresh',
-                        style: TextStyle(
+                      child: Text(
+                        context.localization.spotifyRefresh,
+                        style: const TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w600,
                           color: CupertinoColors.activeBlue,
@@ -161,9 +187,7 @@ class _SpotifyPlaylistsScreenState extends ConsumerState<SpotifyPlaylistsScreen>
               data: (SpotifyPlaylistListState state) {
                 if (items.isEmpty) {
                   return EmptyStateWidget(
-                    emptyDescription: _onlyMarkedOffline
-                        ? 'Long-press any playlist to mark it for offline.'
-                        : (state.errorMessage ?? 'No Spotify playlists found.'),
+                    emptyDescription: _emptyMessage(context, state),
                   );
                 }
                 return CupertinoScrollbar(
@@ -178,9 +202,10 @@ class _SpotifyPlaylistsScreenState extends ConsumerState<SpotifyPlaylistsScreen>
                     itemBuilder: (BuildContext context, int index) {
                       final SpotifyPlaylist playlist = items[index];
                       final bool isMarked = markedIds.contains(playlist.id);
+                      final String title = _playlistTitle(context, playlist);
                       final String label = isMarked
-                          ? '[Offline] ${playlist.name}'
-                          : playlist.name;
+                          ? '${context.localization.spotifyOfflineBadge} $title'
+                          : title;
                       return DisplayListTile(
                         text: label,
                         isSelected: selectedDisplayItem == index,

@@ -8,14 +8,21 @@ import 'package:retropod/core/services/spotify_library_service.dart';
 import 'package:retropod/core/services/spotify_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+enum SpotifyLibraryEmptyReason {
+  connectWithInternet,
+  noCachedTracks,
+}
+
 class SpotifyPlaylistListState {
   final List<SpotifyPlaylist> playlists;
   final bool isFromCache;
+  final SpotifyLibraryEmptyReason? emptyReason;
   final String? errorMessage;
 
   const SpotifyPlaylistListState({
     required this.playlists,
     this.isFromCache = false,
+    this.emptyReason,
     this.errorMessage,
   });
 }
@@ -23,11 +30,13 @@ class SpotifyPlaylistListState {
 class SpotifyTrackListState {
   final List<SpotifyTrackItem> tracks;
   final bool isFromCache;
+  final SpotifyLibraryEmptyReason? emptyReason;
   final String? errorMessage;
 
   const SpotifyTrackListState({
     required this.tracks,
     this.isFromCache = false,
+    this.emptyReason,
     this.errorMessage,
   });
 }
@@ -195,8 +204,8 @@ class SpotifyPlaylistsNotifier
     return SpotifyPlaylistListState(
       playlists: cached,
       isFromCache: cached.isNotEmpty,
-      errorMessage: cached.isEmpty
-          ? 'Connect to Spotify with internet once to load playlists.'
+      emptyReason: cached.isEmpty
+          ? SpotifyLibraryEmptyReason.connectWithInternet
           : null,
     );
   }
@@ -252,8 +261,8 @@ final spotifyPlaylistTracksProvider = FutureProvider.family<
   return SpotifyTrackListState(
     tracks: cached,
     isFromCache: cached.isNotEmpty,
-    errorMessage: cached.isEmpty
-        ? 'No cached tracks yet. Connect with internet to load songs.'
+    emptyReason: cached.isEmpty
+        ? SpotifyLibraryEmptyReason.noCachedTracks
         : null,
   );
 });
