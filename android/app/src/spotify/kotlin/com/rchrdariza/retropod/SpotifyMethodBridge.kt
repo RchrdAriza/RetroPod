@@ -266,23 +266,25 @@ class SpotifyMethodBridge(
         playerStateSubscription?.cancel()
         playerStateSubscription = null
         val remote = spotifyAppRemote ?: return
-        val sink = playerStateSink ?: return
-        playerStateSubscription = remote.playerApi
-            .subscribeToPlayerState()
-            .setEventCallback { state ->
-                runOnMain {
-                    playerStateSink?.success(serializePlayerState(state))
-                }
+        if (playerStateSink == null) {
+            return
+        }
+        val subscription = remote.playerApi.subscribeToPlayerState()
+        subscription.setEventCallback { state ->
+            runOnMain {
+                playerStateSink?.success(serializePlayerState(state))
             }
-            .setErrorCallback { throwable ->
-                runOnMain {
-                    playerStateSink?.error(
-                        "PLAYER_STATE_ERROR",
-                        throwable.message ?: "Error reading Spotify player state",
-                        null,
-                    )
-                }
+        }
+        subscription.setErrorCallback { throwable ->
+            runOnMain {
+                playerStateSink?.error(
+                    "PLAYER_STATE_ERROR",
+                    throwable.message ?: "Error reading Spotify player state",
+                    null,
+                )
             }
+        }
+        playerStateSubscription = subscription
     }
 
     private fun runPlayerCommand(
