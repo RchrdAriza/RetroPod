@@ -4,7 +4,9 @@ import 'package:go_router/go_router.dart';
 import 'package:retropod/core/constants/keys.dart';
 import 'package:retropod/core/extensions/build_context_extensions.dart';
 import 'package:retropod/core/models/music_metadata.dart';
+import 'package:retropod/core/models/spotify_models.dart';
 import 'package:retropod/core/navigation/page_not_found_screen.dart';
+import 'package:retropod/core/providers/spotify_providers.dart';
 import 'package:retropod/features/app_startup/screens/splash_screen.dart';
 import 'package:retropod/features/custom_screen_elements/custom_scroll_behavior.dart';
 import 'package:retropod/features/custom_screen_elements/options_modal_page.dart';
@@ -49,6 +51,10 @@ import 'package:retropod/features/settings/screens/language_selection_screen.dar
 import 'package:retropod/features/settings/screens/settings_preferences_screen.dart';
 import 'package:retropod/features/settings/screens/skin_selection_screen.dart';
 import 'package:retropod/features/sleep_timer/screens/sleep_timer_screen.dart';
+import 'package:retropod/features/spotify/screens/spotify_menu_screen.dart';
+import 'package:retropod/features/spotify/screens/spotify_now_playing_screen.dart';
+import 'package:retropod/features/spotify/screens/spotify_playlist_tracks_screen.dart';
+import 'package:retropod/features/spotify/screens/spotify_playlists_screen.dart';
 
 enum Routes {
   splash,
@@ -91,7 +97,12 @@ enum Routes {
   photos,
   photoViewer,
   videos,
-  videoPlayer;
+  videoPlayer,
+  // Spotify features
+  spotifyMenu,
+  spotifyNowPlaying,
+  spotifyPlaylists,
+  spotifyPlaylistTracks;
 
   @override
   String toString() {
@@ -180,6 +191,14 @@ enum Routes {
         return context.localization.videosMenuTitle;
       case videoPlayer:
         return context.localization.videosMenuTitle;
+      case spotifyMenu:
+        return context.localization.spotifyMenuTitle;
+      case spotifyNowPlaying:
+        return context.localization.nowPlayingScreenTitle;
+      case spotifyPlaylists:
+        return context.localization.playlistsScreenTitle;
+      case spotifyPlaylistTracks:
+        return context.localization.songsScreenTitle;
     }
   }
 }
@@ -726,6 +745,51 @@ final routerProvider = Provider(
                             video: state.extra as MediaFileModel,
                           ),
                         ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+              // Spotify
+              if (kSpotifyCompiledIn && ref.watch(spotifyEnabledProvider))
+                GoRoute(
+                path: Routes.spotifyMenu.toString(),
+                name: Routes.spotifyMenu.name,
+                parentNavigatorKey: menuNavigatorKey,
+                pageBuilder: (context, state) =>
+                    const CupertinoPage(child: SpotifyMenuScreen()),
+                routes: [
+                  GoRoute(
+                    path: Routes.spotifyNowPlaying.name,
+                    name: Routes.spotifyNowPlaying.name,
+                    parentNavigatorKey: rootNavigatorKey,
+                    pageBuilder: (context, state) =>
+                        const CupertinoPage(child: SpotifyNowPlayingScreen()),
+                  ),
+                  GoRoute(
+                    path: Routes.spotifyPlaylists.name,
+                    name: Routes.spotifyPlaylists.name,
+                    parentNavigatorKey: menuNavigatorKey,
+                    pageBuilder: (context, state) =>
+                        const CupertinoPage(child: SpotifyPlaylistsScreen()),
+                    routes: [
+                      GoRoute(
+                        path: Routes.spotifyPlaylistTracks.name,
+                        name: Routes.spotifyPlaylistTracks.name,
+                        parentNavigatorKey: menuNavigatorKey,
+                        pageBuilder: (context, state) {
+                          final Object? extra = state.extra;
+                          if (extra is! SpotifyPlaylist) {
+                            return const CupertinoPage(
+                              child: SpotifyPlaylistsScreen(),
+                            );
+                          }
+                          return CupertinoPage(
+                            child: SpotifyPlaylistTracksScreen(
+                              playlist: extra,
+                            ),
+                          );
+                        },
                       ),
                     ],
                   ),

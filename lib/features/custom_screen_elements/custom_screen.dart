@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:retropod/core/extensions/build_context_extensions.dart';
 import 'package:retropod/core/extensions/go_router_extensions.dart';
+import 'package:retropod/core/providers/playback_source_provider.dart';
+import 'package:retropod/core/providers/spotify_providers.dart';
 import 'package:retropod/core/services/audio_player_service.dart';
 import 'package:retropod/features/device/models/device_action.dart';
 import 'package:retropod/features/device/services/device_buttons_service_provider.dart';
@@ -55,11 +57,21 @@ mixin CustomScreen<T extends ConsumerStatefulWidget> on ConsumerState<T> {
   }
 
   Future<void> seekForward() async {
-    await ref.read(audioPlayerServiceProvider.notifier).nextSong();
+    final PlaybackSource playbackSource = ref.read(playbackSourceProvider);
+    if (kSpotifyCompiledIn && playbackSource == PlaybackSource.spotify) {
+      await ref.read(spotifyServiceProvider).skipNext();
+    } else {
+      await ref.read(audioPlayerServiceProvider.notifier).nextSong();
+    }
   }
 
   Future<void> seekBackward() async {
-    await ref.read(audioPlayerServiceProvider.notifier).seekBackwards();
+    final PlaybackSource playbackSource = ref.read(playbackSourceProvider);
+    if (kSpotifyCompiledIn && playbackSource == PlaybackSource.spotify) {
+      await ref.read(spotifyServiceProvider).skipPrevious();
+    } else {
+      await ref.read(audioPlayerServiceProvider.notifier).seekBackwards();
+    }
   }
 
   Future<void> deviceControlHandler(_, DeviceAction? newState) async {

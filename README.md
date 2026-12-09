@@ -2,6 +2,8 @@
 
 # RetroPod
 
+**Language:** English | [Español](README.es.md)
+
 ![RetroPod App Screenshots](assets/images/hero_readme.webp)
 
 Introducing "RetroPod" - Your Timeless Audio Experience
@@ -91,6 +93,7 @@ If you like what you see, please star the repo.
 - Photo Viewer to browse photos stored on the device
 - Video Player to watch videos stored on the device
 - Ability to scan custom folders for photos and videos
+- Spotify App Remote control with playlists, Liked Songs, offline list caching, and mutual local playback preemption (isolated in the Android `spotify` build flavor)
 
 ### Supported audio formats
 
@@ -165,6 +168,21 @@ by platform:
 | [**flutter_test**](https://pub.dev/packages/flutter_test)                                     | For unit and widget testing the app                                                 |
 | [**hive_ce_generator**](https://pub.dev/packages/hive_ce_generator)                           | For automatically generating Hive TypeAdapters                                      |
 | [**riverpod_lint**](https://pub.dev/packages/riverpod_lint)                                   | For using riverpod specific linting rules                                           |
+
+### Spotify App Remote configuration
+
+Spotify integration is isolated to the Android `spotify` Gradle flavor so the
+default `production` flavor remains free of proprietary Spotify SDK artifacts
+and `INTERNET` permissions (for F-Droid builds). To build with Spotify support,
+register an app in the Spotify Developer Dashboard with package name
+`com.rchrdariza.retropod`, your signing certificate SHA-1, and redirect URI
+`retropod://spotify-callback` (enable both `Android` and `Web API`), then pass
+your Client ID when building the `spotify` flavor:
+
+```bash
+flutter build apk --release --flavor=spotify --target=lib/main.dart \
+  --dart-define=SPOTIFY_CLIENT_ID=your_spotify_client_id
+```
 
 ## Reproducible builds
 

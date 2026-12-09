@@ -3,6 +3,8 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:retropod/core/providers/playback_source_provider.dart';
+import 'package:retropod/core/providers/spotify_providers.dart';
 import 'package:retropod/core/services/audio_player_service.dart';
 import 'package:retropod/features/device/models/device_action.dart';
 import 'package:retropod/features/settings/controller/settings_preferences_controller.dart';
@@ -41,7 +43,18 @@ class DeviceButtonsServiceNotifier extends Notifier<DeviceAction?> {
 
   Future<void> playPauseButtonClick() async {
     await Future.wait([buttonPressVibrate(), clickWheelSound()]);
-    await ref.read(audioPlayerServiceProvider.notifier).togglePlayback();
+    final PlaybackSource playbackSource = ref.read(playbackSourceProvider);
+    if (kSpotifyCompiledIn && playbackSource == PlaybackSource.spotify) {
+      final spotifyService = ref.read(spotifyServiceProvider);
+      final playerState = ref.read(spotifyPlayerStateProvider).asData?.value;
+      if (playerState?.isPaused ?? true) {
+        await spotifyService.resume();
+      } else {
+        await spotifyService.pause();
+      }
+    } else {
+      await ref.read(audioPlayerServiceProvider.notifier).togglePlayback();
+    }
   }
 
   void resetDeviceAction() {

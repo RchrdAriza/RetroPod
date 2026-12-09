@@ -6,8 +6,14 @@ import 'package:retropod/core/services/audio_player_service.dart';
 class SeekBar extends ConsumerWidget {
   final double max;
   final double value;
+  final Future<void> Function(int seconds)? onSeek;
 
-  const SeekBar({super.key, required this.max, required this.value});
+  const SeekBar({
+    super.key,
+    required this.max,
+    required this.value,
+    this.onSeek,
+  });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -29,9 +35,15 @@ class SeekBar extends ConsumerWidget {
         ? AppPalette.darkNowProgressBarShadowColor
         : AppPalette.nowProgressBarShadowColor;
 
+    final double safeMax = max > 0 ? max : 1.0;
+
     return Expanded(
       child: LayoutBuilder(
         builder: (context, constraints) {
+          final double safeWidth = constraints.maxWidth > 0
+              ? constraints.maxWidth
+              : 1.0;
+          final double ratio = (value / safeMax).clamp(0.0, 1.0);
           return Stack(
             clipBehavior: Clip.none,
             children: [
@@ -39,12 +51,19 @@ class SeekBar extends ConsumerWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 8),
                 child: GestureDetector(
                   onTapDown: (tapDownDetails) async {
-                    final targetSeekValue =
-                        (tapDownDetails.localPosition.dx * max) /
-                        constraints.maxWidth;
-                    await ref
-                        .read(audioPlayerServiceProvider.notifier)
-                        .seekToDuration(targetSeekValue.floor());
+                    final double tapRatio =
+                        (tapDownDetails.localPosition.dx / safeWidth).clamp(
+                          0.0,
+                          1.0,
+                        );
+                    final int targetSeekValue = (tapRatio * safeMax).floor();
+                    if (onSeek != null) {
+                      await onSeek!(targetSeekValue);
+                    } else {
+                      await ref
+                          .read(audioPlayerServiceProvider.notifier)
+                          .seekToDuration(targetSeekValue);
+                    }
                   },
                   child: SizedBox(
                     height: 20,
@@ -65,7 +84,7 @@ class SeekBar extends ConsumerWidget {
               IgnorePointer(
                 child: AnimatedContainer(
                   height: 20,
-                  width: (value / max) * constraints.maxWidth,
+                  width: ratio * constraints.maxWidth,
                   margin: const EdgeInsets.symmetric(horizontal: 8),
                   duration: const Duration(milliseconds: 10),
                   decoration: BoxDecoration(
