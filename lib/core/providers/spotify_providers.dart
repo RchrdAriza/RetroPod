@@ -21,14 +21,35 @@ const String spotifyCachedPlaylistsKey = 'spotify_cached_playlists_v1';
 const String spotifyCachedTracksPrefix = 'spotify_cached_tracks_v1_';
 const String spotifyOfflineMarkedIdsKey = 'spotify_offline_marked_ids_v1';
 
-bool isSpotifyBuildEnabled() {
-  if (defaultSpotifyClientId.trim().isEmpty) {
+const bool kSpotifyCompiledIn =
+    !kReleaseMode ||
+    (defaultSpotifyClientId != '' &&
+        appFlavor != 'production' &&
+        appFlavor != 'dev');
+
+bool isSpotifyBuildConfigured({
+  required String clientId,
+  required String? flavor,
+  required bool isWeb,
+}) {
+  if (clientId.trim().isEmpty) {
     return false;
   }
-  if (!kIsWeb && (appFlavor == 'production' || appFlavor == 'dev')) {
+  if (!isWeb && (flavor == 'production' || flavor == 'dev')) {
     return false;
   }
   return true;
+}
+
+bool isSpotifyBuildEnabled() {
+  if (!kSpotifyCompiledIn) {
+    return false;
+  }
+  return isSpotifyBuildConfigured(
+    clientId: defaultSpotifyClientId,
+    flavor: appFlavor,
+    isWeb: kIsWeb,
+  );
 }
 
 final spotifyEnabledProvider = Provider<bool>((ref) {

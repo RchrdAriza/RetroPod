@@ -58,7 +58,7 @@ mixin CustomScreen<T extends ConsumerStatefulWidget> on ConsumerState<T> {
 
   Future<void> seekForward() async {
     final PlaybackSource playbackSource = ref.read(playbackSourceProvider);
-    if (playbackSource == PlaybackSource.spotify) {
+    if (kSpotifyCompiledIn && playbackSource == PlaybackSource.spotify) {
       await ref.read(spotifyServiceProvider).skipNext();
     } else {
       await ref.read(audioPlayerServiceProvider.notifier).nextSong();
@@ -67,7 +67,7 @@ mixin CustomScreen<T extends ConsumerStatefulWidget> on ConsumerState<T> {
 
   Future<void> seekBackward() async {
     final PlaybackSource playbackSource = ref.read(playbackSourceProvider);
-    if (playbackSource == PlaybackSource.spotify) {
+    if (kSpotifyCompiledIn && playbackSource == PlaybackSource.spotify) {
       await ref.read(spotifyServiceProvider).skipPrevious();
     } else {
       await ref.read(audioPlayerServiceProvider.notifier).seekBackwards();

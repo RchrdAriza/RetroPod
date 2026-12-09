@@ -94,22 +94,34 @@ android {
     }
 }
 
-val isSpotifyFlavorBuild = gradle.startParameter.taskNames.any {
-    it.contains("spotify", ignoreCase = true)
-}
+val spotifyAarVersion = "0.8.0"
+val spotifyAarTag = "v0.8.0-appremote_v2.1.0-auth"
+val spotifyRepoDir = layout.buildDirectory.dir("spotify-m2").get().asFile
+val spotifyArtifactDir = File(
+    spotifyRepoDir,
+    "com/spotify/android/spotify-app-remote/$spotifyAarVersion",
+)
+val spotifyAarDestFile = File(
+    spotifyArtifactDir,
+    "spotify-app-remote-$spotifyAarVersion.aar",
+)
+val spotifyPomDestFile = File(
+    spotifyArtifactDir,
+    "spotify-app-remote-$spotifyAarVersion.pom",
+)
 
-if (isSpotifyFlavorBuild) {
-    val spotifyAarVersion = "0.8.0"
-    val spotifyAarTag = "v0.8.0-appremote_v2.1.0-auth"
-    val aarFileName = "spotify-app-remote-release-$spotifyAarVersion.aar"
-    val aarUrl = "https://github.com/spotify/android-sdk/releases/download/$spotifyAarTag/$aarFileName"
-    val repoDir = layout.buildDirectory.dir("spotify-m2").get().asFile
-    val artifactDir = File(repoDir, "com/spotify/android/spotify-app-remote/$spotifyAarVersion")
-    val aarDestFile = File(artifactDir, "spotify-app-remote-$spotifyAarVersion.aar")
-    val pomDestFile = File(artifactDir, "spotify-app-remote-$spotifyAarVersion.pom")
+val downloadSpotifyAppRemoteAar by tasks.registering {
+    val aarUrl = "https://github.com/spotify/android-sdk/releases/download/$spotifyAarTag/spotify-app-remote-release-$spotifyAarVersion.aar"
+    val targetDir = spotifyArtifactDir
+    val targetAar = spotifyAarDestFile
+    val targetPom = spotifyPomDestFile
+    val version = spotifyAarVersion
 
-    if (!aarDestFile.exists() || !pomDestFile.exists()) {
-        artifactDir.mkdirs()
+    outputs.files(targetAar, targetPom)
+    onlyIf { !targetAar.exists() || !targetPom.exists() }
+
+    doLast {
+        targetDir.mkdirs()
         var currentUrl = URI.create(aarUrl).toURL()
         var connection = currentUrl.openConnection() as HttpURLConnection
         connection.connectTimeout = 15000
@@ -123,7 +135,9 @@ if (isSpotifyFlavorBuild) {
             status == 308
         ) {
             if (redirectCount > 5) {
-                throw GradleException("Too many redirects while downloading Spotify App Remote SDK")
+                throw GradleException(
+                    "Too many redirects while downloading Spotify App Remote SDK",
+                )
             }
             val nextUrl = connection.getHeaderField("Location")
             currentUrl = URI.create(nextUrl).toURL()
@@ -134,36 +148,49 @@ if (isSpotifyFlavorBuild) {
             redirectCount++
         }
         if (status != HttpURLConnection.HTTP_OK) {
-            throw GradleException("Failed to download Spotify App Remote SDK (HTTP $status)")
+            throw GradleException(
+                "Failed to download Spotify App Remote SDK (HTTP $status)",
+            )
         }
         connection.inputStream.use { input ->
-            aarDestFile.outputStream().use { output ->
+            targetAar.outputStream().use { output ->
                 input.copyTo(output)
             }
         }
-        pomDestFile.writeText(
+        targetPom.writeText(
             """
             <?xml version="1.0" encoding="UTF-8"?>
             <project xmlns="http://maven.apache.org/POM/4.0.0">
               <modelVersion>4.0.0</modelVersion>
               <groupId>com.spotify.android</groupId>
               <artifactId>spotify-app-remote</artifactId>
-              <version>$spotifyAarVersion</version>
+              <version>$version</version>
               <packaging>aar</packaging>
             </project>
             """.trimIndent(),
         )
     }
+}
 
-    repositories {
-        maven { url = uri(repoDir) }
+repositories {
+    maven {
+        url = uri(spotifyRepoDir)
+        content {
+            includeModule("com.spotify.android", "spotify-app-remote")
+        }
     }
+}
 
-    dependencies {
-        add("spotifyImplementation", "com.spotify.android:auth:5.0.0")
-        add("spotifyImplementation", "com.spotify.android:spotify-app-remote:$spotifyAarVersion")
-        add("spotifyImplementation", "com.google.code.gson:gson:2.14.0")
-    }
+dependencies {
+    add("spotifyImplementation", "com.spotify.android:auth:5.0.0")
+    add("spotifyImplementation", "com.spotify.android:spotify-app-remote:$spotifyAarVersion")
+    add("spotifyImplementation", "com.google.code.gson:gson:2.14.0")
+}
+
+tasks.matching {
+    it.name.startsWith("preSpotify")
+}.configureEach {
+    dependsOn(downloadSpotifyAppRemoteAar)
 }
 
 kotlin {

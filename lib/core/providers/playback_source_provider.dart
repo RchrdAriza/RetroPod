@@ -24,8 +24,10 @@ class PlaybackSourceNotifier extends Notifier<PlaybackSource> {
     if (state == PlaybackSource.local) {
       return;
     }
-    final spotifyService = ref.read(spotifyServiceProvider);
-    await spotifyService.pause();
+    if (kSpotifyCompiledIn) {
+      final spotifyService = ref.read(spotifyServiceProvider);
+      await spotifyService.pause();
+    }
     state = PlaybackSource.local;
   }
 

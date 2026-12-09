@@ -44,7 +44,7 @@ class DeviceButtonsServiceNotifier extends Notifier<DeviceAction?> {
   Future<void> playPauseButtonClick() async {
     await Future.wait([buttonPressVibrate(), clickWheelSound()]);
     final PlaybackSource playbackSource = ref.read(playbackSourceProvider);
-    if (playbackSource == PlaybackSource.spotify) {
+    if (kSpotifyCompiledIn && playbackSource == PlaybackSource.spotify) {
       final spotifyService = ref.read(spotifyServiceProvider);
       final playerState = ref.read(spotifyPlayerStateProvider).asData?.value;
       if (playerState?.isPaused ?? true) {

@@ -51,8 +51,53 @@ void main() {
 
     test('defaultSpotifyClientId is empty and Spotify is hidden by default', () {
       expect(defaultSpotifyClientId, isEmpty);
+      expect(kSpotifyCompiledIn, isTrue);
       expect(isSpotifyBuildEnabled(), isFalse);
       expect(container.read(spotifyEnabledProvider), isFalse);
+    });
+
+    test('isSpotifyBuildConfigured disables empty IDs and non-spotify flavors',
+        () {
+      expect(
+        isSpotifyBuildConfigured(
+          clientId: '',
+          flavor: 'spotify',
+          isWeb: false,
+        ),
+        isFalse,
+      );
+      expect(
+        isSpotifyBuildConfigured(
+          clientId: '   ',
+          flavor: 'spotify',
+          isWeb: false,
+        ),
+        isFalse,
+      );
+      expect(
+        isSpotifyBuildConfigured(
+          clientId: 'client-123',
+          flavor: 'production',
+          isWeb: false,
+        ),
+        isFalse,
+      );
+      expect(
+        isSpotifyBuildConfigured(
+          clientId: 'client-123',
+          flavor: 'dev',
+          isWeb: false,
+        ),
+        isFalse,
+      );
+      expect(
+        isSpotifyBuildConfigured(
+          clientId: 'client-123',
+          flavor: 'spotify',
+          isWeb: false,
+        ),
+        isTrue,
+      );
     });
 
     test('initial playback source is local', () {

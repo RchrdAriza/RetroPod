@@ -66,12 +66,16 @@ class _MainMenuScreenState extends ConsumerState<MainMenuScreen>
 
   @override
   List<_MainMenuDisplayItems> get displayItems {
-    final bool spotifyEnabled = ref.read(spotifyEnabledProvider);
+    final bool spotifyEnabled =
+        kSpotifyCompiledIn && ref.read(spotifyEnabledProvider);
     if (spotifyEnabled) {
       return _MainMenuDisplayItems.values;
     }
     return _MainMenuDisplayItems.values
-        .where((_MainMenuDisplayItems item) => item != _MainMenuDisplayItems.spotify)
+        .where(
+          (_MainMenuDisplayItems item) =>
+              item != _MainMenuDisplayItems.spotify,
+        )
         .toList(growable: false);
   }
 
@@ -96,6 +100,9 @@ class _MainMenuScreenState extends ConsumerState<MainMenuScreen>
         context.goNamed(Routes.musicMenu.name);
         break;
       case _MainMenuDisplayItems.spotify:
+        if (!kSpotifyCompiledIn || !ref.read(spotifyEnabledProvider)) {
+          break;
+        }
         await context.pushNamed(Routes.spotifyMenu.name);
         break;
       case _MainMenuDisplayItems.extras:
@@ -134,7 +141,8 @@ class _MainMenuScreenState extends ConsumerState<MainMenuScreen>
 
   Future<void> _navigateToNowPlayingScreen() async {
     unawaited(ref.read(splitScreenViewControllerProvider).closeSplitView());
-    if (ref.read(playbackSourceProvider) == PlaybackSource.spotify) {
+    if (kSpotifyCompiledIn &&
+        ref.read(playbackSourceProvider) == PlaybackSource.spotify) {
       await context.pushNamed(
         Routes.spotifyNowPlaying.name,
         extra: Routes.menu.name,
@@ -187,7 +195,8 @@ class _MainMenuScreenState extends ConsumerState<MainMenuScreen>
 
   @override
   Widget build(BuildContext context) {
-    final bool spotifyEnabled = ref.watch(spotifyEnabledProvider);
+    final bool spotifyEnabled =
+        kSpotifyCompiledIn && ref.watch(spotifyEnabledProvider);
     final List<_MainMenuDisplayItems> items = spotifyEnabled
         ? _MainMenuDisplayItems.values
         : displayItems;

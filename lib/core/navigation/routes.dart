@@ -751,7 +751,7 @@ final routerProvider = Provider(
                 ],
               ),
               // Spotify
-              if (ref.watch(spotifyEnabledProvider))
+              if (kSpotifyCompiledIn && ref.watch(spotifyEnabledProvider))
                 GoRoute(
                 path: Routes.spotifyMenu.toString(),
                 name: Routes.spotifyMenu.name,
